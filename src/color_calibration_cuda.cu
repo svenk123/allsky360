@@ -16,13 +16,14 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
 
 #include "color_calibration_cuda.h"
 
-#define CLAMPF(x) (!((x) > 0.0f) ? 0.0f : ((x) > 1.0f ? 1.0f : (x))) /* NaN -> 0 */
 
 // RGB to HSV (0.0..1.0)
 __device__ static void rgb_to_hsv_f(float r, float g, float b, float *h, float *s, float *v) {
@@ -86,9 +87,9 @@ __global__ void adjust_saturation_kernel(float *rgba, int pixel_count, float sat
 
     hsv_to_rgb_f(h, s, v, &r, &g, &b);
 
-    rgba[idx + 0] = CLAMPF(r);
-    rgba[idx + 1] = CLAMPF(g);
-    rgba[idx + 2] = CLAMPF(b);
+    rgba[idx + 0] = clampf1(r);
+    rgba[idx + 1] = clampf1(g);
+    rgba[idx + 2] = clampf1(b);
     rgba[idx + 3] = 1.0f;  // Alpha in 0..1
 }
 
@@ -120,7 +121,7 @@ __global__ void gamma_lut_kernel(float *rgba, int pixel_count) {
 
     for (int c = 0; c < 3; c++) {  // R, G, B
         float x = rgba[idx + c];
-        x = CLAMPF(x);
+        x = clampf1(x);
 
         float lut_pos = x * (LUT_SIZE - 1);
         int idx0 = (int)floorf(lut_pos);

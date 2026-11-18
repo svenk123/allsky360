@@ -16,10 +16,11 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <math.h>
 #include <stdio.h>
 
-#define CHANNELS 4
 
 /* Gaussian blur kernels (separable) */
 __global__ void gaussian_blur_horizontal(

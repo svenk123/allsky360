@@ -16,12 +16,13 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
-#define CLAMPF(x) (!((x) > 0.0f) ? 0.0f : ((x) > 1.0f ? 1.0f : (x))) /* NaN -> 0 */
 
 __device__ float laplace3x3(const float *luminance, int x, int y, int width, int height) {
     const int k[3][3] = {{0, -1, 0}, {-1, 4, -1}, {0, -1, 0}};
@@ -45,7 +46,7 @@ __global__ void rgb_to_yuv_kernel(const float *rgba, float *Y, float *U, float *
     float g = rgba[i * 4 + 1];
     float b = rgba[i * 4 + 2];
     /* Rec.709 YUV conversion */
-    Y[i] = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+    Y[i] = rgb_to_luminance_rec709(r, g, b);
     U[i] = -0.114572f * r - 0.385428f * g + 0.5f * b;
     V[i] =  0.5f * r - 0.454153f * g - 0.045847f * b;
 }
@@ -61,9 +62,9 @@ __global__ void yuv_to_rgb_kernel(float *rgba, const float *Y, const float *U, c
     float g = y - 0.187324f * u - 0.468124f * v;
     float b = y + 1.8556f * u;
 
-    rgba[i * 4 + 0] = CLAMPF(r);
-    rgba[i * 4 + 1] = CLAMPF(g);
-    rgba[i * 4 + 2] = CLAMPF(b);
+    rgba[i * 4 + 0] = clampf1(r);
+    rgba[i * 4 + 1] = clampf1(g);
+    rgba[i * 4 + 2] = clampf1(b);
     rgba[i * 4 + 3] = 1.0f;
 }
 

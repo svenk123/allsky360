@@ -16,26 +16,19 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
+#include "clarity_filter.h" /* CLARITY_MASK_* */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
-#define CLAMPF(x) (!((x) > 0.0f) ? 0.0f : ((x) > 1.0f ? 1.0f : (x))) /* NaN -> 0 */
-#define CHANNELS 4  // RGBA
 #define EPSILON 1e-8f
 #define TINY 1e-8f
 
 // Mask modes (from clarity_filter.h)
-#define CLARITY_MASK_NONE 0
-#define CLARITY_MASK_ALPHA_ZERO 1
-#define CLARITY_MASK_RGB_ALL_ZERO 2
-#define CLARITY_MASK_RGB_OR_ALPHA 3
 
-/* Compute Rec.709 linear luminance from RGB */
-__device__ inline float rgb_to_luminance_rec709(float r, float g, float b) {
-    return 0.2126f * r + 0.7152f * g + 0.0722f * b;
-}
 
 /* Safe ratio (avoid division by zero) */
 __device__ inline float safe_ratio(float num, float den) {
@@ -100,7 +93,7 @@ __global__ void compute_luma_and_mask_kernel(const float *rgba_image, float *lum
     valid[i] = masked ? 0 : 1;
     
     float y = rgb_to_luminance_rec709(p[0], p[1], p[2]);
-    luma[i] = CLAMPF(y);
+    luma[i] = clampf1(y);
 }
 
 /* Horizontal Gaussian blur with masking */
@@ -186,7 +179,7 @@ __global__ void apply_clarity_kernel(float *rgba_image, float *luma, const float
     if (preserve_highlights)
         w *= highlight_rolloff(y);
     
-    float y_new = CLAMPF(y + strength * w * detail);
+    float y_new = clampf1(y + strength * w * detail);
     luma[i] = y_new;
 }
 
@@ -207,9 +200,9 @@ __global__ void remap_rgb_kernel(float *rgba_image, const float *luma_new,
         scale = t * scale + (1.0f - t);
     }
     
-    p[0] = CLAMPF(p[0] * scale);
-    p[1] = CLAMPF(p[1] * scale);
-    p[2] = CLAMPF(p[2] * scale);
+    p[0] = clampf1(p[0] * scale);
+    p[1] = clampf1(p[1] * scale);
+    p[2] = clampf1(p[2] * scale);
     // alpha unchanged
 }
 

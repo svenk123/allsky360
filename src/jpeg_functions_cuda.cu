@@ -28,7 +28,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define CHANNELS 4
 
 // ------------------------------------------------------------
 // Helper: Save RGB8 buffer (host) as JPEG using libjpeg

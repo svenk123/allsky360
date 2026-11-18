@@ -16,10 +16,11 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <math.h>
 #include <stdio.h>
 
-#define CLAMPF(x) (!((x) > 0.0f) ? 0.0f : ((x) > 1.0f ? 1.0f : (x))) /* NaN -> 0 */
 
 /* Get a device pointer for an image buffer without copying, if possible.
  * main.c passes hdr_image_device: the device pointer of a zero-copy mapped
@@ -85,10 +86,6 @@ static int image_device_release(float *rgbf, size_t bytes, float *tmp,
     return 0;
 }
 
-/* Rec.709 luminance */
-__device__ static inline float luma709(float r, float g, float b) {
-    return 0.2126f * r + 0.7152f * g + 0.0722f * b;
-}
 
 /* -------------------------------------------------------------------------
  * Reinhard TMO
@@ -108,7 +105,7 @@ __global__ void reinhard_max_luma_kernel(const float *rgbf, int pixel_count,
     if (i < pixel_count) {
         const float *px = &rgbf[i * 4];
         if (!(px[0] <= eps && px[1] <= eps && px[2] <= eps)) {
-            float Y = luma709(px[0], px[1], px[2]);
+            float Y = rgb_to_luminance_rec709(px[0], px[1], px[2]);
             if (Y > local_max)
                 local_max = Y;
         }
@@ -139,7 +136,7 @@ __global__ void reinhard_apply_kernel(float *rgbf, int pixel_count, float lw2) {
     const float eps = 1e-6f;
     float *px = &rgbf[i * 4];
 
-    float Y_in = luma709(px[0], px[1], px[2]);
+    float Y_in = rgb_to_luminance_rec709(px[0], px[1], px[2]);
     if (Y_in <= eps)
         return;
 
@@ -147,9 +144,9 @@ __global__ void reinhard_apply_kernel(float *rgbf, int pixel_count, float lw2) {
     float Y_out = Y_in * (1.0f + Y_in / lw2) / (1.0f + Y_in);
     float scale = Y_out / Y_in;
 
-    px[0] = CLAMPF(px[0] * scale);
-    px[1] = CLAMPF(px[1] * scale);
-    px[2] = CLAMPF(px[2] * scale);
+    px[0] = clampf1(px[0] * scale);
+    px[1] = clampf1(px[1] * scale);
+    px[2] = clampf1(px[2] * scale);
     /* px[3] (alpha) unchanged */
 }
 
@@ -248,7 +245,7 @@ __global__ void tone_curve_kernel(float *rgbf, int pixel_count,
     if (px[0] <= eps && px[1] <= eps && px[2] <= eps)
         return;
 
-    float Y_in = luma709(px[0], px[1], px[2]);
+    float Y_in = rgb_to_luminance_rec709(px[0], px[1], px[2]);
     if (Y_in <= eps)
         return;
 
@@ -260,12 +257,12 @@ __global__ void tone_curve_kernel(float *rgbf, int pixel_count,
     /* S-curve: 4·x·(1−x)·(1−2x)  — antisymmetric around 0.5 */
     float sc = midtone_contrast * 4.0f * x * (1.0f - x) * (1.0f - 2.0f * x);
 
-    float Y_out = CLAMPF(x + sl + sc);
+    float Y_out = clampf1(x + sl + sc);
     float scale = Y_out / Y_in;
 
-    px[0] = CLAMPF(px[0] * scale);
-    px[1] = CLAMPF(px[1] * scale);
-    px[2] = CLAMPF(px[2] * scale);
+    px[0] = clampf1(px[0] * scale);
+    px[1] = clampf1(px[1] * scale);
+    px[2] = clampf1(px[2] * scale);
     /* px[3] (alpha) unchanged */
 }
 

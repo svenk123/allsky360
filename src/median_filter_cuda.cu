@@ -20,7 +20,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define CLAMPF(x) ((x) < 0.0f ? 0.0f : ((x) > 65535.0f ? 65535.0f : (x)))
 
 __device__ float quick_median(float *v, int len) {
     // Naive bubble sort for small arrays

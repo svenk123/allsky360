@@ -27,6 +27,14 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* Marks the small math helpers below as callable from CPU code and from
+ * CUDA kernels, so both share one definition */
+#ifdef __CUDACC__
+#define ALLSKY_HD __host__ __device__
+#else
+#define ALLSKY_HD
+#endif
+
 #define PROG_VERSION "2.2"
 
 #define DEBAYER_ALG_NNI 0
@@ -381,12 +389,13 @@ static inline int allsky_check_directory(const char *path) {
 /* Clamp to 0..1. NaN becomes 0: "x < 0" and "x > 1" are both false for
  * NaN, it used to pass through, and (int)(NaN * bins) as a histogram index
  * is undefined behavior (INT_MIN on x86, an out-of-bounds write). */
-static inline float clampf1(float x) {
+static inline ALLSKY_HD float clampf1(float x) {
   return !(x > 0.0f) ? 0.0f : (x > 1.0f ? 1.0f : x);
 }
 
 /* Compute Rec.709 linear luminance from RGB. */
-static inline float rgb_to_luminance_rec709(float r, float g, float b) {
+static inline ALLSKY_HD float rgb_to_luminance_rec709(float r, float g,
+                                                       float b) {
   return 0.2126f * r + 0.7152f * g + 0.0722f * b;
 }
 

@@ -17,13 +17,13 @@
  *****************************************************************************/
 #include "white_balance.h"
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define CLAMPF(x) (!((x) > 0.0f) ? 0.0f : ((x) > 1.0f ? 1.0f : (x))) /* NaN -> 0 */
-#define CHANNELS 4 // RGBA
 
 // CUDA kernel for computing statistics in a subframe region
 __global__ void compute_stats_kernel(const float *rgba, int width, int height,
@@ -88,9 +88,9 @@ __global__ void apply_white_balance_kernel(float *rgba, int pixel_count,
   b *= scale_b;
 
   // Clamping
-  rgba[idx + 0] = CLAMPF(r);
-  rgba[idx + 1] = CLAMPF(g);
-  rgba[idx + 2] = CLAMPF(b);
+  rgba[idx + 0] = clampf1(r);
+  rgba[idx + 1] = clampf1(g);
+  rgba[idx + 2] = clampf1(b);
   // Alpha remains untouched
 }
 
@@ -426,10 +426,6 @@ wb_cuda_stats_ok:;
   return 0;
 }
 
-// Compute Rec.709 luminance
-__device__ __forceinline__ float d_luminance709(float r, float g, float b) {
-  return 0.2126f * r + 0.7152f * g + 0.0722f * b;
-}
 
 // Simple saturation metric (HSL-like)
 __device__ __forceinline__ float d_saturation_rgb(float r, float g, float b) {
@@ -463,7 +459,7 @@ __global__ void scene_accum_kernel(const float *__restrict__ d_rgba,
   float g = d_rgba[idx + 1];
   float b = d_rgba[idx + 2];
 
-  float Y = d_luminance709(r, g, b);
+  float Y = rgb_to_luminance_rec709(r, g, b);
   float sat = d_saturation_rgb(r, g, b);
 
   double dY = (double)Y;
@@ -613,19 +609,6 @@ extern "C" SceneType detect_scene_rgbf1_cuda(float *d_rgba, int width,
   return SCENE_TWILIGHT;
 }
 
-// Simple clamp
-__device__ __forceinline__ float d_clampf1(float v) {
-  if (!(v > 0.0f)) /* also NaN */
-    return 0.0f;
-  if (v > 1.0f)
-    return 1.0f;
-
-  return v;
-}
-
-__device__ __forceinline__ float d_luma709(float r, float g, float b) {
-  return 0.2126f * r + 0.7152f * g + 0.0722f * b;
-}
 
 __device__ __forceinline__ float d_sat_rgb(float r, float g, float b) {
   float maxc = fmaxf(r, fmaxf(g, b));

@@ -16,20 +16,15 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
-#define CLAMPF(x) (!((x) > 0.0f) ? 0.0f : ((x) > 1.0f ? 1.0f : (x))) /* NaN -> 0 */
-#define CHANNELS 4  // RGBA
 
 // Comparison function for qsort
-static int compare_floats(const void* a, const void* b) {
-    float fa = *(const float*)a;
-    float fb = *(const float*)b;
-    return (fa > fb) - (fa < fb);
-}
 
 __global__ void compute_luminance_kernel(const float *rgba_image, float *luma, int pixel_count) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -40,7 +35,7 @@ __global__ void compute_luminance_kernel(const float *rgba_image, float *luma, i
     float g = rgba_image[idx + 1];
     float b = rgba_image[idx + 2];
     
-    luma[i] = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+    luma[i] = rgb_to_luminance_rec709(r, g, b);
 }
 
 __global__ void laplacian_filter_kernel(const float *src, float *dst, int width, int height) {
@@ -88,7 +83,7 @@ __global__ void apply_dehaze_kernel(float *rgba_image, const float *lap, int pix
     for (int c = 0; c < 3; ++c) {
         float I = rgba_image[idx + c];
         float J = (I - haze_level) * (1.0f + adapt_amount) + adapt_amount * delta;
-        rgba_image[idx + c] = CLAMPF(J);
+        rgba_image[idx + c] = clampf1(J);
     }
     rgba_image[idx + 3] = 1.0f; // Alpha stays 1.0f
 }

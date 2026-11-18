@@ -16,10 +16,11 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <stdio.h>
 #include <string.h>
 
-#define CHANNELS	4
 
 __global__ void subtract_darkframe_kernel(unsigned short *rgb_image, const unsigned short *darkframe, int pixel_count) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;

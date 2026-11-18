@@ -16,13 +16,13 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
-#define CLAMPF(x) (!((x) > 0.0f) ? 0.0f : ((x) > 1.0f ? 1.0f : (x))) /* NaN -> 0 */
-#define CHANNELS 4  // RGBA
 #define EPS 1e-6f
 
 __global__ void find_minmax_kernel(const float *rgba, float *min_val, float *max_val, int pixel_count) {

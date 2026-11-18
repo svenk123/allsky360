@@ -16,12 +16,12 @@
  *
  *****************************************************************************/
 #include <cuda_runtime.h>
+
+#include "allsky.h" /* CHANNELS, clampf1(), rgb_to_luminance_rec709() */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-#define CHANNELS 4
-#define CLAMPF1(x) (!((x) > 0.0f) ? 0.0f : ((x) > 1.0f ? 1.0f : (x))) /* NaN -> 0 */
 
 // CUDA kernel for autostretch stretch operation
 __global__ void autostretch_stretch_kernel(float *rgba, int pixel_count, float black, float scale) {
@@ -31,7 +31,7 @@ __global__ void autostretch_stretch_kernel(float *rgba, int pixel_count, float b
     int base = idx * CHANNELS;
     for (int c = 0; c < 3; ++c) {
         float val = (rgba[base + c] - black) * scale;
-        rgba[base + c] = CLAMPF1(val);
+        rgba[base + c] = clampf1(val);
     }
     // Alpha channel remains unchanged
 }
@@ -64,8 +64,7 @@ __global__ void compute_histogram_kernel(const float *rgba, int *hist, int pixel
     if (px[0] <= eps && px[1] <= eps && px[2] <= eps) return;
     
     // Compute luminance (Rec.709)
-    float L = 0.2126f * px[0] + 0.7152f * px[1] + 0.0722f * px[2];
-    L = fmaxf(0.0f, fminf(1.0f, L));
+    float L = clampf1(rgb_to_luminance_rec709(px[0], px[1], px[2]));
     
     int bin = (int)(L * (hist_bins - 1));
     if (bin >= 0 && bin < hist_bins) {
@@ -83,16 +82,11 @@ __global__ void apply_black_point_kernel(float *rgba, int pixel_count, float bla
     
     for (int c = 0; c < 3; c++) {
         float v = (px[c] - black_point) / denom;
-        px[c] = CLAMPF1(v);
+        px[c] = clampf1(v);
     }
 }
 
 // Helper comparison function for qsort
-static int compare_floats_cuda(const void *a, const void *b) {
-    float fa = *(const float*)a;
-    float fb = *(const float*)b;
-    return (fa > fb) - (fa < fb);
-}
 
 extern "C" int autostretch_rgbf1_cuda(float *hdr_image, int width, int height, float min_val, float max_val) {
     if (!hdr_image || width <= 0 || height <= 0 || 
@@ -216,7 +210,7 @@ extern "C" int autostretch_rgbf1_cuda(float *hdr_image, int width, int height, f
     }
     
     // Sort for percentile calculation
-    qsort(h_valid_values, k, sizeof(float), compare_floats_cuda);
+    qsort(h_valid_values, k, sizeof(float), compare_floats);
     
     int idx_min = (int)(min_val * (k - 1));
     int idx_max = (int)(max_val * (k - 1));
