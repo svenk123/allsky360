@@ -286,6 +286,7 @@
       { id: 'sqm',        label: 'Sky Quality' },
       { id: 'storage',    label: 'Storage' },
       { id: 'weather',    label: 'Weather Sensor' },
+      { id: 'heater',     label: 'Heater' },
       { id: 'debug',      label: 'Debug' },
     ];
 
@@ -311,6 +312,7 @@
       if (key.startsWith('sqm'))      return 'sqm';
       if (key.endsWith('_directory')) return 'storage';
       if (key.startsWith('weather_')) return 'weather';
+      if (key.startsWith('heater_'))  return 'heater';
       if (key.startsWith('debug_'))   return 'debug';
       return 'other';
     }

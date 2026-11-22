@@ -178,6 +178,18 @@
     .cond-link { border: none !important; margin-top: 8px; }
     .cond-note { font-size: 11px; color: #7a8296; border: none !important; }
 
+    /* ── HEATER (left sidebar) ──────────────────────────────────── */
+    .metadata-section > div.heater-ctrl { border: none; padding-top: 8px; }
+    .heater-switch {
+      flex: 1; height: 28px; border-radius: 6px; cursor: pointer;
+      font-size: 12px; font-family: var(--sans);
+      background: var(--raised); color: var(--text-2);
+      border: 1px solid var(--line-strong);
+      transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+    }
+    .heater-switch:hover { color: var(--text); }
+    .heater-switch.on { background: rgba(224,163,58,0.16); border-color: rgba(224,163,58,0.45); color: var(--text); }
+
   </style>
 </head>
 
@@ -232,6 +244,10 @@
 
       <div class="card">
         <div id="aurora"><div style="color:#7a8296;font-size:12px;">Loading…</div></div>
+      </div>
+
+      <div class="card" id="heater-card" style="display:none;">
+        <div id="heater-widget"></div>
       </div>
 
       <div class="card" id="mount-card" style="display:none;">
@@ -971,6 +987,59 @@
       }
     }
 
+    // ── HEATER WIDGET ───────────────────────────────────────────────
+    // Shown only when config.json has heater_output > 0 (OUT1-OUT4 of the
+    // I/O board). The temperature comes from the source in heater_sensor;
+    // "camera" = sensor temperature of the camera (sensor_temperature in the
+    // image JSON, read from INDIGO CCD_TEMPERATURE).
+    // The switch is a placeholder: it only changes the displayed state, the
+    // output itself is not switched yet.
+    let heaterOutput   = 0;
+    let heaterSensor   = 'camera';
+    let heaterOn       = false;
+    let heaterTemp     = null;   // °C
+    let heaterTempTime = null;   // Unix time of the reading
+    const HEATER_SENSOR_TEXT = { camera: 'Camera sensor' };
+
+    function updateHeaterWidget() {
+      const card = document.getElementById('heater-card');
+      const el   = document.getElementById('heater-widget');
+      if (!card || !el) return;
+      if (!(heaterOutput > 0)) {
+        card.style.display = 'none';
+        return;
+      }
+      const tempText = heaterTemp != null ? heaterTemp.toFixed(1) : '—';
+      el.innerHTML = `<div class="metadata-section">
+        <h2>Heater <span class="h2-sub">· OUT${heaterOutput}</span></h2>
+        <div>State <span class="${heaterOn ? 'warn' : ''}">${heaterOn ? 'On' : 'Off'}</span></div>
+        <div>Heater temperature (°C) <span>${tempText}</span></div>
+        <div>Sensor <span>${escapeHtml(HEATER_SENSOR_TEXT[heaterSensor] || heaterSensor)}</span></div>
+        ${heaterTempTime != null ? `<div>Measured <span>${formatClock(heaterTempTime, { seconds: true })}</span></div>` : ''}
+        <div class="heater-ctrl">
+          <button type="button" class="heater-switch${heaterOn ? ' on' : ''}" onclick="toggleHeater()"
+                  aria-pressed="${heaterOn}">${heaterOn ? 'Switch off' : 'Switch on'}</button>
+        </div>
+        <div class="cond-note">Switching is not connected to the output yet.</div>
+      </div>`;
+      card.style.display = '';
+    }
+
+    function toggleHeater() {
+      heaterOn = !heaterOn;
+      updateHeaterWidget();
+    }
+
+    // Temperature for the widget from the metadata of the latest image
+    function updateHeaterTemperature(imageMeta) {
+      if (heaterSensor === 'camera') {
+        const t = imageMeta && imageMeta.sensor_temperature;
+        heaterTemp     = Number.isFinite(t) ? t : null;
+        heaterTempTime = heaterTemp != null ? imageMeta.timestamp : null;
+      }
+      updateHeaterWidget();
+    }
+
     // ── SPEKTRUM WIDGET ─────────────────────────────────────────────
 
     let spektrumData = null;
@@ -1155,6 +1224,9 @@
       imageMaskRadius = configData.image_mask_radius ?? 0;
       imageCenterX    = configData.image_center_x    ?? 0;
       imageCenterY    = configData.image_center_y    ?? 0;
+      heaterOutput    = Number(configData.heater_output) || 0;
+      heaterSensor    = configData.heater_sensor || 'camera';
+      updateHeaterWidget();
       loadingConfig = false;
     }
 
@@ -1278,6 +1350,7 @@
 
         // Set image-data immediately — independent of sun/moon calculations
         if (imageDataEl) imageDataEl.innerHTML = imageDataHtml;
+        updateHeaterTemperature(imageMeta);
 
         // Sun/Moon needs the astronomia bundle (loaded with defer): wait for
         // it, a cached image can be here before it. Failures must not block

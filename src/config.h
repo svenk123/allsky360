@@ -184,6 +184,12 @@ typedef struct {
     /* 1 = publish exact coordinates in config.json, 0 = round to 2 decimals */
     int publish_exact_location;
 
+    /* Heater (dew heater ring): heater_output 0 = no heater, 1-4 = output
+     * OUT1-OUT4 of the I/O board; heater_sensor = source of the heater
+     * temperature ("camera" = CCD_TEMPERATURE of the camera) */
+    int heater_output;
+    char heater_sensor[32];
+
     /* Hook scripts run by the daemon (empty = disabled) */
     char postprocessing_script[NAME_MAX+1];
     char endofnight_script[NAME_MAX+1];

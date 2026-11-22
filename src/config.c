@@ -345,6 +345,9 @@ int load_config(const char *filename, config_t *config) {
 
   config->publish_exact_location = 1;
 
+  config->heater_output = 0;
+  snprintf(config->heater_sensor, sizeof(config->heater_sensor), "camera");
+
   snprintf(config->postprocessing_script, sizeof(config->postprocessing_script),
            "/opt/allsky360/scripts/postprocessing.sh");
   snprintf(config->endofnight_script, sizeof(config->endofnight_script),
@@ -845,6 +848,12 @@ int load_config(const char *filename, config_t *config) {
       else if (strcmp(key, "publish_exact_location") == 0)
         config->publish_exact_location = atoi(value);
 
+      else if (strcmp(key, "heater_output") == 0)
+        config->heater_output = atoi(value);
+      else if (strcmp(key, "heater_sensor") == 0)
+        config_copy_string(config->heater_sensor, sizeof(config->heater_sensor),
+                           key, value);
+
       else if (strcmp(key, "postprocessing_script") == 0)
         config_copy_string(config->postprocessing_script, sizeof(config->postprocessing_script), key,
                            value);
@@ -1050,6 +1059,24 @@ int load_config(const char *filename, config_t *config) {
               "clamped to %.2f\n",
               filename, config->nighttime_sunangle, clamped);
     config->nighttime_sunangle = clamped;
+  }
+
+  if (config->heater_output < 0 || config->heater_output > 4) {
+    if (warn_unknown_keys)
+      fprintf(stderr,
+              "WARNING: %s: heater_output %d is outside 0..4, heater "
+              "disabled\n",
+              filename, config->heater_output);
+    config->heater_output = 0;
+  }
+  /* Only the camera sensor exists so far; more sources come later */
+  if (strcmp(config->heater_sensor, "camera") != 0) {
+    if (warn_unknown_keys)
+      fprintf(stderr,
+              "WARNING: %s: heater_sensor '%s' is unknown (supported: "
+              "camera), using camera\n",
+              filename, config->heater_sensor);
+    snprintf(config->heater_sensor, sizeof(config->heater_sensor), "camera");
   }
 
   warn_unknown_keys = 0;
@@ -1291,6 +1318,9 @@ int show_config(config_t *config) {
   printf("location_timezone: %s (in use: %s)\n",
          config->location_timezone[0] ? config->location_timezone : "system",
          tz_name());
+  printf("heater_output: %d%s\n", config->heater_output,
+         config->heater_output ? "" : " (no heater)");
+  printf("heater_sensor: %s\n", config->heater_sensor);
   printf("image_directory: %s\n", config->image_directory);
   printf("raw_dump_directory: %s\n", config->raw_dump_directory);
   printf("video_directory: %s\n", config->video_directory);
@@ -1651,6 +1681,11 @@ int config_to_json(const char *filename, const config_t *config) {
   /* Time zone in use for display (location_timezone or the system zone);
    * the web pages format all times with it. Timestamps are UTC. */
   json_object_object_add(jroot, "timezone", json_object_new_string(tz_name()));
+  /* The dashboard shows the "Heater" widget only with heater_output > 0 */
+  json_object_object_add(jroot, "heater_output",
+                         json_object_new_int(config->heater_output));
+  json_object_object_add(jroot, "heater_sensor",
+                         json_object_new_string(config->heater_sensor));
   json_object_object_add(jroot, "image_directory",
                          json_object_new_string(config->image_directory));
   json_object_object_add(jroot, "raw_dump_directory",

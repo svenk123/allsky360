@@ -149,6 +149,16 @@ Details: [SENSORS.md](SENSORS.md). All `modbus_*` keys are read by
 | `modbus_cabinet_address` | `0` | Address of the cabinet temperature/humidity sensor; `0` = not connected |
 | `modbus_cabinet_register` | `0` | Register of the humidity (temperature at register + 1) |
 
+## Heater
+
+Dew heater ring of the camera dome. The dashboard shows the "Heater" widget
+only when a heater output is set.
+
+| Key | Default | Description |
+|---|---|---|
+| `heater_output` | `0` | Output of the I/O board the heater ring is connected to (`1` – `4` = OUT1 – OUT4); `0` = no heater, widget hidden |
+| `heater_sensor` | `camera` | Source of the heater temperature: `camera` = sensor temperature of the camera (INDIGO `CCD_TEMPERATURE`); no other sources yet |
+
 ## Camera
 
 Details: [CAMERA_SETTINGS.md](CAMERA_SETTINGS.md)

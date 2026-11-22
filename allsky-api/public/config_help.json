@@ -111,6 +111,8 @@
   "panorama_width": {"description": "Width of panorama in pixels", "unit": "pixels", "range": "100-10000", "default": "2048"},
   "panorama_height": {"description": "Height of panorama in pixels", "unit": "pixels", "range": "100-10000", "default": "1024"},
   "panorama_horizontal_start": {"description": "Starting horizontal angle for panorama in degrees", "unit": "degrees", "range": "0-360", "default": "0"},
+  "heater_output": {"description": "Output of the I/O board the dew heater ring is connected to (1-4 = OUT1-OUT4); 0 = no heater, the Heater widget on the dashboard is hidden", "unit": "integer", "range": "0-4", "default": "0"},
+  "heater_sensor": {"description": "Source of the heater temperature: camera = sensor temperature of the camera (INDIGO CCD_TEMPERATURE)", "unit": "string", "range": "camera", "default": "camera"},
   "location_latitude": {"description": "Geographic latitude in degrees", "unit": "degrees", "range": "-90 to 90", "default": "0"},
   "location_longitude": {"description": "Geographic longitude in degrees", "unit": "degrees", "range": "-180 to 180", "default": "0"},
   "location_altitude": {"description": "Altitude above sea level in meters", "unit": "meters", "range": "0-8848", "default": "0"},

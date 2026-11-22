@@ -184,6 +184,16 @@ modbus_wind_calm_speed=0.3
 modbus_cabinet_address=0
 modbus_cabinet_register=0
 
+# Heater
+######################
+# Dew heater ring of the camera dome, switched by one of the outputs OUT1-OUT4
+# of the I/O board. 0 = no heater: the "Heater" widget on the dashboard is
+# hidden.
+heater_output=0
+# Source of the heater temperature shown in the widget:
+#   camera = sensor temperature of the camera (INDIGO CCD_TEMPERATURE)
+heater_sensor=camera
+
 # Camera settings
 #########################
 camera_max_exposure=60.0
