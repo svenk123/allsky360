@@ -163,6 +163,7 @@ the next image. Every key is listed in [CONFIGURATION.md](docs/CONFIGURATION.md)
   allsky360-aurora (NOAA)       ─────────────────┤   systemd services
   allsky360-sensors (RS485)     ─────────────────┤   and timers
   allsky360-mount-position      ─────────────────┤
+  allsky360-satellites (CelesTrak) ──────────────┤
   endofnight.sh: timelapse, keogram, star trails ┘
                                                  │
                                                  ▼

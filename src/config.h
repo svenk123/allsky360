@@ -190,6 +190,11 @@ typedef struct {
     int heater_output;
     char heater_sensor[32];
 
+    /* Satellites overlay of the dashboard: not drawn below this altitude
+     * (deg). satellite_group / satellite_update_interval belong to
+     * tools/satellites. */
+    double satellite_min_altitude;
+
     /* Hook scripts run by the daemon (empty = disabled) */
     char postprocessing_script[NAME_MAX+1];
     char endofnight_script[NAME_MAX+1];

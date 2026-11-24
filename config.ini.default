@@ -194,6 +194,26 @@ heater_output=0
 #   camera = sensor temperature of the camera (INDIGO CCD_TEMPERATURE)
 heater_sensor=camera
 
+# Satellites
+######################
+# allsky360-satellites (allsky360-satellites.timer, every 2 hours) downloads
+# the orbital elements of one CelesTrak group into
+# allsky-api/public/satellites.json; the dashboard computes their positions
+# for the station ("Satellites" overlay). Only satellites lit by the sun are
+# visible: those in the Earth's shadow are drawn faint, during the day
+# (sun above -6 deg) none.
+# CelesTrak group, e.g. visual (about 150 bright satellites), stations,
+# starlink (thousands, slows the dashboard down); see
+# https://celestrak.org/NORAD/elements/
+satellite_group=visual
+# Download at most every satellite_update_interval hours (2-168). CelesTrak
+# updates every 2 hours and blocks repeated downloads; the elements stay
+# accurate to a few km for about a day.
+satellite_update_interval=24
+# Satellites below this altitude (deg) are not drawn: trees and buildings at
+# the horizon hide them.
+satellite_min_altitude=10
+
 # Camera settings
 #########################
 camera_max_exposure=60.0

@@ -264,7 +264,7 @@ everything manually:
 ```bash
 sudo -u allskyuser nano /home/allskyuser/config.ini
 sudo systemctl enable --now allsky360-camera.service \
-    allsky360-aurora.timer allsky360-meteo.timer \
+    allsky360-aurora.timer allsky360-meteo.timer allsky360-satellites.timer \
     allsky360-mount-position.timer allsky360-sensors.service
 tail -f /var/log/allsky360/camera.log
 ```

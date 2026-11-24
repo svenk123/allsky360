@@ -31,7 +31,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICE_USER="allskyuser"
 CONFIG_FILE="/home/${SERVICE_USER}/config.ini"
 INDIGO_ROOT="${INDIGO_ROOT:-$(cd "$REPO_DIR/.." && pwd)/indigo}"
-START_UNITS="allsky360-camera.service allsky360-aurora.timer allsky360-meteo.timer allsky360-mount-position.timer allsky360-sensors.service"
+START_UNITS="allsky360-camera.service allsky360-aurora.timer allsky360-meteo.timer allsky360-satellites.timer allsky360-mount-position.timer allsky360-sensors.service"
 MIN_FREE_GB=5
 
 # Options
@@ -369,7 +369,7 @@ install_ai() {
 selftest() {
     step "Self-test"
     local bin=/opt/allsky360/bin
-    for b in allsky360-camera allsky360-timelapse allsky360-meteo allsky360-aurora allsky360-sensors indigo_mount_position indigo_cameras; do
+    for b in allsky360-camera allsky360-timelapse allsky360-meteo allsky360-aurora allsky360-satellites allsky360-sensors indigo_mount_position indigo_cameras; do
         if [ -x "$bin/$b" ]; then ok "$b installed"; else fail "$b missing in $bin"; fi
     done
     if "$bin/allsky360-camera" --help >/dev/null 2>&1; then ok "allsky360-camera starts (all libraries found)"

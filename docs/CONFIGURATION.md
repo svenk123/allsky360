@@ -159,6 +159,17 @@ only when a heater output is set.
 | `heater_output` | `0` | Output of the I/O board the heater ring is connected to (`1` – `4` = OUT1 – OUT4); `0` = no heater, widget hidden |
 | `heater_sensor` | `camera` | Source of the heater temperature: `camera` = sensor temperature of the camera (INDIGO `CCD_TEMPERATURE`); no other sources yet |
 
+## Satellites
+
+`allsky360-satellites` downloads the orbital elements, the dashboard draws
+the satellites (overlay *Satellites*). See [TOOLS.md](TOOLS.md#9-allsky360-satellites).
+
+| Key | Default | Description |
+|---|---|---|
+| `satellite_group` | `visual` | [CelesTrak group](https://celestrak.org/NORAD/elements/): `visual` (about 150 bright satellites), `stations`, `starlink` (thousands, slows the dashboard down), … |
+| `satellite_update_interval` | `24` | Download at most every this many hours (`2` – `168`); CelesTrak updates every 2 hours and blocks repeated downloads |
+| `satellite_min_altitude` | `10` | Satellites below this altitude (degrees, `0` – `80`) are not drawn: trees and buildings at the horizon. Read by the camera into `config.json` |
+
 ## Camera
 
 Details: [CAMERA_SETTINGS.md](CAMERA_SETTINGS.md)

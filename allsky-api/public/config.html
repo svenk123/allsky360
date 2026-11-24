@@ -287,6 +287,7 @@
       { id: 'storage',    label: 'Storage' },
       { id: 'weather',    label: 'Weather Sensor' },
       { id: 'heater',     label: 'Heater' },
+      { id: 'satellites', label: 'Satellites' },
       { id: 'debug',      label: 'Debug' },
     ];
 
@@ -313,6 +314,7 @@
       if (key.endsWith('_directory')) return 'storage';
       if (key.startsWith('weather_')) return 'weather';
       if (key.startsWith('heater_'))  return 'heater';
+      if (key.startsWith('satellite_')) return 'satellites';
       if (key.startsWith('debug_'))   return 'debug';
       return 'other';
     }

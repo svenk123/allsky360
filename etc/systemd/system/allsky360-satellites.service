@@ -1,0 +1,49 @@
+[Unit]
+Description=Allsky360 fetch: satellites (oneshot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=allskyuser
+Group=allskygroup
+ExecStart=/opt/allsky360/bin/allsky360-satellites \
+    -c /home/allskyuser/config.ini \
+    -o /opt/allsky360/allsky-api/public/satellites.json
+# 2 = download failed (CelesTrak or network unreachable): satellites.json
+# keeps the old data and says so ("status"); the timer retries in 2 hours.
+# 1 (arguments, output file not writable) still fails.
+SuccessExitStatus=2
+
+# --- Sandbox (review.md, SEC-09) ------------------------------------------
+# Fetch tool: needs network, reads config.ini, writes only the paths below.
+# Check the result with: systemd-analyze security allsky360-satellites.service
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ReadWritePaths=/opt/allsky360/allsky-api/public
+# Other users' homes are hidden, only allskyuser's files are mapped in
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/allskyuser/config.ini
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+UMask=0022

@@ -1,0 +1,20 @@
+[Unit]
+Description=Run allsky360-satellites every 2 hours
+
+[Timer]
+# CelesTrak updates the orbital elements every 2 hours and blocks clients
+# that download the same data more often. The tool itself only downloads
+# when satellites.json is older than satellite_update_interval (24 h).
+OnBootSec=5min
+# OnUnitActiveSec counts from the last run of the service, which systemd
+# forgets on daemon-reload: without this the timer never fires again after
+# a restart (make install) until the next boot.
+OnActiveSec=2min
+OnUnitActiveSec=2h
+# Spread the requests of many stations over CelesTrak's update cycle
+RandomizedDelaySec=10min
+Persistent=true
+Unit=allsky360-satellites.service
+
+[Install]
+WantedBy=timers.target

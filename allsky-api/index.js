@@ -109,6 +109,7 @@ const ALLOWED_SERVICES = [
     'allsky360-api.service',
     'allsky360-meteo.service',
     'allsky360-aurora.service',
+    'allsky360-satellites.service',
     'allsky360-mount-position.service',
     'allsky360-sensors.service'
 ];
@@ -119,6 +120,7 @@ const ALLOWED_SERVICES = [
 const TIMER_UNITS = {
     'allsky360-meteo.service': 'allsky360-meteo.timer',
     'allsky360-aurora.service': 'allsky360-aurora.timer',
+    'allsky360-satellites.service': 'allsky360-satellites.timer',
     'allsky360-mount-position.service': 'allsky360-mount-position.timer'
     // allsky360-sensors.service runs continuously (wind sampled every 10 s)
 };

@@ -16,6 +16,7 @@ Here's what's in the `tools/` directory:
 * **allsky360-keogram** – Builds a keogram (the north-south meridian of every image over time) of a night or any time range
 * **allsky360-startrails** – Stacks the night images into star trails (brightest value of every pixel)
 * **allsky360-mount-position** – Reads the position of the telescope mount into `mount.json` (read-only)
+* **allsky360-satellites** – Downloads the orbital elements of a CelesTrak satellite group into `satellites.json` for the dashboard overlay
 
 Each tool has its own Makefile, so you can build them individually if you want.
 
@@ -724,6 +725,79 @@ sensors with a different register layout need a change in
 
 ---
 
+## 9. allsky360-satellites
+
+**Location:** `tools/satellites/`
+**Binary:** `bin/allsky360-satellites`
+
+### What it does
+
+Downloads the orbital elements of one [CelesTrak](https://celestrak.org/NORAD/elements/)
+satellite group (`satellite_group`, default `visual`: about 150 bright
+satellites) as OMM JSON into `satellites.json`. The dashboard computes the
+positions from them (overlay *Satellites*, SGP4 with satellite.js in the
+browser) for the location and the exposure of each image. The elements are
+the same everywhere, so the tool needs no location.
+
+OMM instead of the classic TLE format: the 5-digit catalogue numbers of TLE
+run out, newer objects are only published in the OMM formats.
+
+### Running automatically
+
+`allsky360-satellites.timer` runs the tool every 2 hours:
+
+```bash
+sudo systemctl enable --now allsky360-satellites.timer
+```
+
+CelesTrak updates the data every 2 hours and blocks clients that download
+the same data more often. So the tool only downloads when `satellites.json`
+is older than `satellite_update_interval` hours (default 24) or belongs to
+another group. When a download fails the file keeps the old data, records
+the failure in `status`/`error` and the next timer run, 2 hours later, tries
+again. Exit status `2` (download failed) counts as success for systemd; the
+status page shows the age of the data.
+
+### Command line
+
+```bash
+./bin/allsky360-satellites -c <config_file> -o <output_file> [OPTIONS]
+```
+
+| Option | Description |
+|---|---|
+| `-c`, `--config <file>` | `config.ini` (`satellite_group`, `satellite_update_interval`) |
+| `-o`, `--output <file>` | Output file, e.g. `/opt/allsky360/allsky-api/public/satellites.json` |
+| `-g`, `--group <name>` | CelesTrak group, overrides the config |
+| `-f`, `--force` | Download even if the data are fresh (CelesTrak blocks repeated downloads within 2 hours) |
+| `-u`, `--url <url>` | Download from this URL instead (tests, e.g. `file:///tmp/omm.json`) |
+| `-v`, `--debug` | Debug output |
+
+### Output
+
+```json
+{
+  "timestamp": 1795000000,
+  "checked": 1795000000,
+  "status": "ok",
+  "error": "",
+  "group": "visual",
+  "count": 157,
+  "satellites": [
+    { "OBJECT_NAME": "ISS (ZARYA)", "NORAD_CAT_ID": 25544,
+      "EPOCH": "2026-11-23T23:31:59.833632", "MEAN_MOTION": 15.5, "...": "..." }
+  ]
+}
+```
+
+`timestamp` is the time of the download of the data (`0` = never),
+`checked` the last attempt. `status`: `ok`, `download_failed`,
+`rate_limited` (HTTP 403/429 from CelesTrak) or `invalid_data` (no OMM JSON,
+e.g. CelesTrak's plain-text notes); with an error the old data stay in the
+file.
+
+---
+
 ## Building the tools
 
 You can build each tool individually from its directory:
@@ -737,6 +811,7 @@ cd tools/keogram && make
 cd tools/startrails && make
 cd tools/indigo-mount-position && make
 cd tools/sensors && make
+cd tools/satellites && make
 ```
 
 Or build all of them at once from the main directory:

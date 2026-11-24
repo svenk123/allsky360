@@ -29,6 +29,7 @@ and timer, the disk space and the health checks.
 | `allsky360-api` | running | Web interface |
 | `allsky360-meteo.timer` | active | Weather data every 30 minutes |
 | `allsky360-aurora.timer` | active | Aurora and space weather |
+| `allsky360-satellites.timer` | active | Satellite orbits for the dashboard overlay |
 | `allsky360-mount-position.timer` | active | Mount position (only useful with a mount) |
 | `allsky360-sensors` | running | RS485 sensors (only useful with sensors) |
 | `indigo-server` | running | INDIGO server, if it runs on this computer |
@@ -37,7 +38,8 @@ If `install.sh` did not start the services, start them on the status page or
 with:
 
 ```bash
-sudo systemctl enable --now allsky360-camera.service allsky360-meteo.timer allsky360-aurora.timer
+sudo systemctl enable --now allsky360-camera.service allsky360-meteo.timer allsky360-aurora.timer \
+    allsky360-satellites.timer
 ```
 
 ✅ **Check:** the camera service is running and its log shows lines like

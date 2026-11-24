@@ -460,6 +460,7 @@ the timers of the timer-driven services.
 | `allsky360-api.service`         | Node.js web API server            |
 | `allsky360-meteo.service`       | Meteorological data fetcher (timer-driven) |
 | `allsky360-aurora.service`      | Aurora / space weather fetcher (timer-driven) |
+| `allsky360-satellites.service`  | CelesTrak satellite elements (timer-driven) |
 | `allsky360-mount-position.service` | Mount position service (timer-driven) |
 | `allsky360-sensors.service`     | RS485 sensors (runs continuously) |
 
@@ -664,6 +665,7 @@ with HTTP 403.
 | `/latest_aurora_data.json`                             | Latest aurora and solar wind values (`allsky360-aurora`) |
 | `/latest_sensor_data.json`                             | Latest RS485 sensor reading and the configured sensors (`allsky360-sensors`) |
 | `/mount.json`                                          | Mount position with `status` and `timestamp` (`allsky360-mount-position`) |
+| `/satellites.json`                                     | Orbital elements (OMM) of a CelesTrak group with `status` and `timestamp` (`allsky360-satellites`) |
 
 These JSON files are written into `public/` by the tools named in brackets;
 they do not exist until the tool has run once.

@@ -348,6 +348,8 @@ int load_config(const char *filename, config_t *config) {
   config->heater_output = 0;
   snprintf(config->heater_sensor, sizeof(config->heater_sensor), "camera");
 
+  config->satellite_min_altitude = 10.0;
+
   snprintf(config->postprocessing_script, sizeof(config->postprocessing_script),
            "/opt/allsky360/scripts/postprocessing.sh");
   snprintf(config->endofnight_script, sizeof(config->endofnight_script),
@@ -854,6 +856,14 @@ int load_config(const char *filename, config_t *config) {
         config_copy_string(config->heater_sensor, sizeof(config->heater_sensor),
                            key, value);
 
+      else if (strcmp(key, "satellite_min_altitude") == 0)
+        config->satellite_min_altitude = atof(value);
+      /* Consumed by the satellites tool (tools/satellites), not by this daemon. */
+      else if (strcmp(key, "satellite_group") == 0 ||
+               strcmp(key, "satellite_update_interval") == 0) {
+        /* intentionally ignored */
+      }
+
       else if (strcmp(key, "postprocessing_script") == 0)
         config_copy_string(config->postprocessing_script, sizeof(config->postprocessing_script), key,
                            value);
@@ -925,6 +935,7 @@ int load_config(const char *filename, config_t *config) {
   CHECK_D(daytime_white_balance_light_protect, 0.0, 1.0);
   CHECK_D(nighttime_white_balance_light_protect, 0.0, 1.0);
   CHECK_D(nighttime_sunangle, -90.0, 90.0); /* NaN; clamped further below */
+  CHECK_D(satellite_min_altitude, 0.0, 80.0);
   CHECK_I(nighttime_measure_noise_radius, 1, 46340);
   CHECK_D(measure_brightness_area, 0.0, 1.0);
   CHECK_I(nighttime_multiscale_median_filter_max_scale, 1, 10);
@@ -1321,6 +1332,7 @@ int show_config(config_t *config) {
   printf("heater_output: %d%s\n", config->heater_output,
          config->heater_output ? "" : " (no heater)");
   printf("heater_sensor: %s\n", config->heater_sensor);
+  printf("satellite_min_altitude: %.1f\n", config->satellite_min_altitude);
   printf("image_directory: %s\n", config->image_directory);
   printf("raw_dump_directory: %s\n", config->raw_dump_directory);
   printf("video_directory: %s\n", config->video_directory);
@@ -1686,6 +1698,9 @@ int config_to_json(const char *filename, const config_t *config) {
                          json_object_new_int(config->heater_output));
   json_object_object_add(jroot, "heater_sensor",
                          json_object_new_string(config->heater_sensor));
+  /* The dashboard's satellites overlay hides satellites below this altitude */
+  json_object_object_add(jroot, "satellite_min_altitude",
+                         json_object_new_double(config->satellite_min_altitude));
   json_object_object_add(jroot, "image_directory",
                          json_object_new_string(config->image_directory));
   json_object_object_add(jroot, "raw_dump_directory",
