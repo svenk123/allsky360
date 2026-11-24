@@ -73,6 +73,7 @@ Overlays (checkboxes above the image):
 | Stars | Names of the brightest stars |
 | Meteors | Radiants of the active meteor showers |
 | Sun/Moon | Position of sun and moon |
+| Satellites | Satellites of the CelesTrak group `satellite_group`: their track during the exposure and a dot where they are at its end; faint in the Earth's shadow, nothing while the sun is above −6°. Needs `allsky360-satellites.timer`; the tooltip of the checkbox shows the age of the data |
 | Detected stars | The stars found by the SQM detector |
 | Mount | Where the telescope mount points (needs `indigo_mount`) |
 

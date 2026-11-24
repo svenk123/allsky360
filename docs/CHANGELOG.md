@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   column with weekday and date of the next four principal phases; the
   altitude chart spans the full width and leaves a gap below the horizon.
   The day/night badge in the header is gone (shown in *Image data*).
+- `allsky360-satellites` (timer every 2 hours, download at most daily):
+  orbital elements of a CelesTrak group as OMM JSON in `satellites.json`;
+  dashboard overlay *Satellites* computes their tracks during the exposure
+  with satellite.js (faint in the Earth's shadow, hidden in daylight);
+  `satellite_group`, `satellite_update_interval`, `satellite_min_altitude`.
 - `allsky360-keogram` and `allsky360-startrails` for every night, created by
   `endofnight.sh` and shown on the new page `night.html` (`/api/nights`).
 - `allsky360-mount-position`: reads the INDIGO mount position (read-only) into

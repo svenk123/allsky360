@@ -270,7 +270,7 @@ node-check:
 node-build: node-check
 	@echo "Installing npm deps from package-lock.json…"
 	cd $(NODEDIR) && npm ci
-	@echo "Bundling astronomia for the browser…"
+	@echo "Bundling astronomia and satellite.js for the browser…"
 	cd $(NODEDIR) && npm run build
 
 .PHONY : deps
@@ -704,11 +704,12 @@ node-install: node-check
 		| tar -C $(DATA_DIR)/allsky-api/public -xf -
 	chown -R $(USERNAME):$(GROUPNAME) $(DATA_DIR)/allsky-api
 	$(INSTALL) -m 644 -o $(USERNAME) -g $(GROUPNAME) $(NODEDIR)/astro_bundle.js $(DATA_DIR)/allsky-api/
+	$(INSTALL) -m 644 -o $(USERNAME) -g $(GROUPNAME) $(NODEDIR)/sat_bundle.js $(DATA_DIR)/allsky-api/
 	@echo "Installing npm deps from package-lock.json…"
 	cd $(DATA_DIR)/allsky-api && npm ci
-	@echo "Bundling astronomia for the browser…"
+	@echo "Bundling astronomia and satellite.js for the browser…"
 	cd $(DATA_DIR)/allsky-api && npm run build
-	@echo "Removing build-only packages (esbuild, astronomia)…"
+	@echo "Removing build-only packages (esbuild, astronomia, satellite.js)…"
 	cd $(DATA_DIR)/allsky-api && npm prune --omit=dev
 	chown -R $(USERNAME):$(GROUPNAME) $(DATA_DIR)/allsky-api
 

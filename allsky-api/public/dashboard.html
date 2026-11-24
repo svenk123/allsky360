@@ -17,6 +17,8 @@
 
   <script src="js/allsky-common.js"></script>
   <script src="js/meteors.js"></script>
+  <script src="js/satellites.js"></script>
+  <script src="js/satellite.bundle.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="js/astronomia.bundle.min.js" defer
     onerror="var s=document.createElement('script'); s.defer=true; s.src='https://cdn.jsdelivr.net/npm/astronomia@1.12.0/build/astronomia.umd.min.js'; document.head.appendChild(s);"></script>
@@ -284,6 +286,9 @@
         </label>
         <label class="ctrl-label">
           <input type="checkbox" id="sunMoonCheckbox" onchange="toggleSunMoonOverlay()"> Sun/Moon
+        </label>
+        <label class="ctrl-label" id="satellitesLabel">
+          <input type="checkbox" id="satellitesCheckbox" onchange="toggleSatellitesOverlay()"> Satellites
         </label>
         <label class="ctrl-label">
           <input type="checkbox" id="detectedStarsCheckbox" onchange="toggleDetectedStarsOverlay()"> Detected stars
@@ -621,6 +626,9 @@
     let showBrightestStars = false;
     let showMeteorRadiants = false;
     let showSunMoon        = false;
+    let showSatellites     = false;
+    let satelliteMinAltitude = 10;   // satellite_min_altitude (config.json)
+    let imageExposureSpan  = 0;      // s, all HDR frames of the image
     let showDetectedStars  = false;
     let starPositions      = [];
     let currentStarsPath   = "";
@@ -881,6 +889,18 @@
     function toggleSunMoonOverlay() {
       showSunMoon = sunMoonCheckbox.checked;
       updateAllskyOverlay();
+    }
+    // satellites.json is only loaded while the checkbox is on (again every
+    // hour, see loadSatellites() in js/satellites.js)
+    async function toggleSatellitesOverlay() {
+      showSatellites = satellitesCheckbox.checked;
+      if (showSatellites) await refreshSatellites();
+      updateAllskyOverlay();
+    }
+    async function refreshSatellites() {
+      await loadSatellites();
+      const label = document.getElementById('satellitesLabel');
+      if (label) label.title = satelliteInfoText();
     }
     // mount.json is only fetched while the "Mount" checkbox is on: without a
     // configured mount the file does not exist and every request is a 404.
@@ -1235,6 +1255,8 @@
       imageCenterY    = configData.image_center_y    ?? 0;
       heaterOutput    = Number(configData.heater_output) || 0;
       heaterSensor    = configData.heater_sensor || 'camera';
+      const satMin    = Number(configData.satellite_min_altitude);
+      satelliteMinAltitude = Number.isFinite(satMin) ? satMin : 10;
       updateHeaterWidget();
       loadingConfig = false;
     }
@@ -1311,6 +1333,13 @@
 
         imageTimestamp  = imageMeta.timestamp;
         timezoneOffset  = imageMeta.timezone_offset;
+        // The frames of an HDR series are exposed one after the other from
+        // the timestamp on: the satellite tracks cover all of them
+        imageExposureSpan = [0, 1, 2, 3, 4]
+          .map(i => Number(imageMeta[`exposure_t${i}`]))
+          .filter(v => Number.isFinite(v) && v > 0)
+          .reduce((a, b) => a + b, 0);
+        if (showSatellites) refreshSatellites().then(updateAllskyOverlay);
 
         refreshInterval = (typeof imageMeta.capture_interval === "number" && imageMeta.capture_interval > 0)
           ? Math.round(imageMeta.capture_interval) : 10;
@@ -1675,6 +1704,41 @@
         const moon = getMoonAzAlt(imageTimestamp, latitude, longitude);
         drawHorizontalPOI(ctx, "Sun",  sun.azimuth,  apparentAltitude(sun.altitude),  "gold",      12);
         drawHorizontalPOI(ctx, "Moon", moon.azimuth, apparentAltitude(moon.altitude), "lightgray", 12);
+      }
+
+      // Satellites: track during the exposure, dot where the satellite is at
+      // its end; faint in the Earth's shadow; nothing while the sky is bright
+      if (showSatellites && satelliteData && astronomiaAvailable() &&
+          getSunAzAlt(imageTimestamp + imageExposureSpan / 2, latitude, longitude).altitude < SATELLITE_SUN_MAX_ALT) {
+        const passes = computeSatellitePasses(imageTimestamp, imageExposureSpan, latitude, longitude,
+                                              altitude, satelliteMinAltitude);
+        ctx.save();
+        if (imageMaskRadius > 0 && imageCenterX > 0 && imageCenterY > 0) {
+          const mc = imageToCanvas(imgEl2, imageCenterX, imageCenterY);
+          ctx.beginPath();
+          ctx.arc(mc.x, mc.y, imageMaskRadius * pxScale, 0, 2 * Math.PI);
+          ctx.clip();
+        }
+        ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.font = "10px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        for (const pass of passes) {
+          const color = pass.lit ? "rgba(120,220,255,0.95)" : "rgba(120,220,255,0.3)";
+          ctx.strokeStyle = color; ctx.fillStyle = color;
+          ctx.beginPath();
+          let pen = false, last = null;
+          for (const pt of pass.points) {
+            if (!pt) { pen = false; continue; }   // below satellite_min_altitude
+            last = azAltToImageXY(pt.az, pt.alt);
+            if (pen) ctx.lineTo(last.x, last.y); else ctx.moveTo(last.x, last.y);
+            pen = true;
+          }
+          ctx.stroke();
+          if (last) {
+            ctx.beginPath(); ctx.arc(last.x, last.y, 3, 0, 2 * Math.PI); ctx.fill();
+            ctx.fillText(pass.name, last.x + 6, last.y);
+          }
+        }
+        ctx.restore();
       }
 
       if (showMountPosition && mountData && !mountProblem()) {
