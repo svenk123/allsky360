@@ -57,9 +57,12 @@ the aurora values (Kp, Bz). Good as a start page on a tablet or phone.
 ### Dashboard
 
 The main page. It shows the latest image and, next to it, panels with the
-image data (exposure, gain, HDR frames, stars), sun and moon (altitude,
-rise and set), the coming night, weather, aurora and – with a mount – the
-mount position. The image updates automatically after every capture.
+image data (exposure, gain, HDR frames, stars), sun and moon (altitude
+with a rising/falling arrow for the moon, rise and set), the moon phase
+(lit disc as seen from the station's hemisphere, moon age, and the weekday and
+date of the next new moon, first quarter, full moon and last quarter), the
+altitude of both over 24 h, the coming night, weather, aurora and – with a
+mount – the mount position. The image updates automatically after every capture.
 
 Overlays (checkboxes above the image):
 

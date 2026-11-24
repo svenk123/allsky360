@@ -164,7 +164,13 @@
       gap: 8px 24px;
       align-content: start;
     }
-    #sunmoon-card .sm-chart { position: relative; height: 180px; }
+    /* the altitude chart spans the full width below the two columns */
+    #sunmoon-card .sm-chart { position: relative; height: 180px; grid-column: 1 / -1; }
+    .metadata-section > div.moon-now { justify-content: flex-start; align-items: center; gap: 12px; padding: 4px 0 8px; }
+    .moon-now .moon-disc { flex: none; }
+    .moon-now-text { font-size: 12px; line-height: 18px; color: var(--text-2); }
+    .moon-now-text b { color: var(--text); font-weight: 500; }
+    .alt-trend { display: inline-block; width: 1em; text-align: center; }
 
     /* ── CONDITIONS (left sidebar, below the image data) ────────── */
     .h2-sub { font-weight: 400; color: #7a8296; text-transform: none; letter-spacing: 0; }
@@ -215,7 +221,6 @@
         <span class="badge-dot"></span>Live
       </span>
       <span class="badge badge-blue"   id="hdr-timer">-- s</span>
-      <span class="badge badge-orange" id="hdr-mode">--</span>
       <span class="badge badge-violet" id="hdr-stars">-- stars</span>
     </div>
   </header>
@@ -336,6 +341,7 @@
           <!-- Sun & Moon: times and the altitude over ±12 h -->
           <div class="card" id="sunmoon-card">
             <div id="sunandmoon"><div style="color:#7a8296;font-size:12px;">Loading…</div></div>
+            <div id="moonphases"></div>
             <div class="sm-chart"><canvas id="chartSunMoonAltitude"></canvas></div>
           </div>
 
@@ -389,8 +395,10 @@
           data: {
             labels: [],
             datasets: [
-              { label:"Sun Altitude",  data:[], borderColor:"gold",      fill:false, pointRadius:0, spanGaps:true },
-              { label:"Moon Altitude", data:[], borderColor:"lightgray", fill:false, pointRadius:0, spanGaps:true }
+              // below the horizon the values are null: leave a gap, do
+              // not join set and rise with a line
+              { label:"Sun Altitude",  data:[], borderColor:"gold",      fill:false, pointRadius:0, spanGaps:false },
+              { label:"Moon Altitude", data:[], borderColor:"lightgray", fill:false, pointRadius:0, spanGaps:false }
             ]
           },
           options: {
@@ -581,6 +589,7 @@
     const imageEl      = document.getElementById("image");
     const imageDataEl  = document.getElementById("image-data");
     const sunandmoonEl = document.getElementById("sunandmoon");
+    const moonphasesEl = document.getElementById("moonphases");
     const timerEl      = document.getElementById("timer");
     const panoramaEl   = document.getElementById("panorama");
 
@@ -1291,6 +1300,7 @@
         if (!imageMeta) {
           if (imageDataEl)  imageDataEl.innerHTML  = "";
           if (sunandmoonEl) sunandmoonEl.innerHTML = "";
+          if (moonphasesEl) moonphasesEl.innerHTML = "";
           loading = false;
           refreshInterval = 10;
           lastImageLoadTime = Date.now();
@@ -1365,6 +1375,11 @@
           const sunRiseStr    = sunTimesObj.sunRise ? formatTimeString(sunTimesObj.sunRise, timezoneOffset) : "N/A";
           const sunSetStr     = sunTimesObj.sunSet  ? formatTimeString(sunTimesObj.sunSet,  timezoneOffset) : "N/A";
           const sunTimeUntil  = getTimeUntilRiseSet('sun', imageTimestamp, latitude, longitude);
+          const moonInfo      = getMoonPhaseInfo(imageTimestamp);
+          // Rising or falling: altitude 5 minutes before and after the image
+          const moonRising = getMoonAzAlt(imageTimestamp + 300, latitude, longitude).altitude >
+                             getMoonAzAlt(imageTimestamp - 300, latitude, longitude).altitude;
+          const moonTrend = `<span class="alt-trend" title="${moonRising ? 'Rising' : 'Falling'}">${moonRising ? '↑' : '↓'}</span>`;
 
           const sunandmoonHtml = `<div class="metadata-section">
             <h2>Sun &amp; Moon</h2>
@@ -1373,18 +1388,31 @@
             <div>Sun set  <span>${sunSetStr}</span></div>
             <div>To sun rise <span>${sunTimeUntil.timeUntilRise || "N/A"}</span></div>
             <div>To sun set  <span>${sunTimeUntil.timeUntilSet  || "N/A"}</span></div>
-            <div>Moon phase (%) <span>${imageMeta.moon_phase_percentage != null ? imageMeta.moon_phase_percentage.toFixed(1) : "N/A"}</span></div>
-            <div>Moon altitude (°) <span>${imageMeta.moon_altitude != null ? imageMeta.moon_altitude.toFixed(1) : "N/A"}</span></div>
+            <div>Moon altitude (°) <span>${imageMeta.moon_altitude != null ? imageMeta.moon_altitude.toFixed(1) + " " + moonTrend : "N/A"}</span></div>
             <div>Moon rise <span>${moonRiseStr}</span></div>
             <div>Moon set  <span>${moonSetStr}</span></div>
             <div>To moon rise <span>${moonTimeUntil.timeUntilRise || "N/A"}</span></div>
             <div>To moon set  <span>${moonTimeUntil.timeUntilSet  || "N/A"}</span></div>
           </div>`;
           if (sunandmoonEl) sunandmoonEl.innerHTML = sunandmoonHtml;
+
+          // Moon phase: the disc as it is lit now and the next four phases
+          let phasesHtml = `<div class="metadata-section">
+            <h2>Moon phases</h2>
+            <div class="moon-now">${moonPhaseSvg(moonInfo, 64, latitude)}
+              <div class="moon-now-text"><b>${moonInfo.name}</b><br>
+                ${Math.round(moonInfo.illuminated * 100)} % illuminated<br>
+                ${moonInfo.ageDays.toFixed(1)} days old</div>
+            </div>`;
+          for (const p of getNextMoonPhases(imageTimestamp))
+            phasesHtml += `<div>${p.name} <span>${formatWeekdayDate(p.time)}</span></div>`;
+          phasesHtml += `</div>`;
+          if (moonphasesEl) moonphasesEl.innerHTML = phasesHtml;
         } catch (e) {
           console.warn("Sun/Moon calc error:", e);
           if (sunandmoonEl) sunandmoonEl.innerHTML =
             '<div class="metadata-section"><h2>Sun &amp; Moon</h2><p style="color:#888;margin:8px 0">Calculating...</p></div>';
+          if (moonphasesEl) moonphasesEl.innerHTML = "";
         }
 
         try { updateSunMoonAltitudeChart(); }
@@ -1399,9 +1427,7 @@
     }
 
     function updateHeaderBadges(imageMeta) {
-      const modeEl  = document.getElementById('hdr-mode');
       const starsEl = document.getElementById('hdr-stars');
-      if (modeEl) modeEl.innerHTML = dayNightLabel(imageMeta.night_mode);
       if (starsEl && imageMeta.night_mode && imageMeta.stars !== undefined)
         starsEl.textContent = `${imageMeta.stars} stars`;
       else if (starsEl) starsEl.textContent = '--';

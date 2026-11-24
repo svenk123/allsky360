@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   wind vane, control cabinet) as a continuous service; 10-minute wind vector
   mean, readings every 5 minutes in the daily database and in
   `latest_sensor_data.json`.
+- Dashboard *Sun & Moon*: moon phase drawn as a lit disc with illumination
+  and age, a rising/falling arrow at the moon altitude and a *Moon phases*
+  column with weekday and date of the next four principal phases; the
+  altitude chart spans the full width and leaves a gap below the horizon.
+  The day/night badge in the header is gone (shown in *Image data*).
 - `allsky360-keogram` and `allsky360-startrails` for every night, created by
   `endofnight.sh` and shown on the new page `night.html` (`/api/nights`).
 - `allsky360-mount-position`: reads the INDIGO mount position (read-only) into

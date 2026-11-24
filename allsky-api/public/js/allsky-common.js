@@ -786,6 +786,124 @@ function getTimeUntilRiseSet(body, unixTime, latDeg, lonDeg) {
   };
 }
 
+// ── Moon phase ─────────────────────────────────────────────────────────
+const SYNODIC_MONTH_DAYS = 29.530588861;
+const DAYS_PER_YEAR = 365.25;
+
+function unixToDecimalYear(unixTime) {
+  return 1970 + unixTime / (DAYS_PER_YEAR * 86400);
+}
+
+// JDE (dynamical time, as astronomia's moonphase returns it) to Unix time (UTC)
+function jdeToUnix(jde) {
+  const A = Aroot();
+  let dT = 0;
+  try { dT = A.deltat.deltaT(2000 + (jde - 2451545.0) / DAYS_PER_YEAR); } catch (_) {}
+  return (jde - 2440587.5) * 86400 - dT;
+}
+
+// Phases in the order of the lunation, starting at the new moon
+const MOON_PHASES = [
+  { key: 'newMoon', name: 'New moon' },
+  { key: 'first',   name: 'First quarter' },
+  { key: 'full',    name: 'Full moon' },
+  { key: 'last',    name: 'Last quarter' }
+];
+
+// Next time (Unix, UTC) of one principal phase after unixTime (Meeus ch. 49).
+// moonphase[key](year) returns the phase of the lunation nearest to the
+// decimal year, so start a lunation early and step forward.
+function nextMoonPhaseTime(key, unixTime) {
+  const A = Aroot();
+  const lunationYears = SYNODIC_MONTH_DAYS / DAYS_PER_YEAR;
+  let y = unixToDecimalYear(unixTime) - lunationYears;
+  for (let i = 0; i < 4; i++, y += lunationYears) {
+    const t = jdeToUnix(A.moonphase[key](y));
+    if (t > unixTime) return t;
+  }
+  return null;
+}
+
+// The next new moon, first quarter, full moon and last quarter after
+// unixTime, sorted by time: [{ key, name, time }]
+function getNextMoonPhases(unixTime) {
+  return MOON_PHASES
+    .map(p => ({ ...p, time: nextMoonPhaseTime(p.key, unixTime) }))
+    .filter(p => p.time !== null)
+    .sort((a, b) => a.time - b.time);
+}
+
+// State of the Moon at unixTime:
+//   elongation   ecliptic longitude Moon minus Sun (deg, 0..360): 0 new,
+//                90 first quarter, 180 full, 270 last quarter
+//   illuminated  illuminated fraction of the disc (0..1)
+//   waxing       true between new and full moon
+//   ageDays      days since the last new moon
+//   name         "Waxing crescent", ...
+function getMoonPhaseInfo(unixTime) {
+  const A = Aroot();
+  const jd = julianDate(unixTime);
+  const T = A.base.J2000Century(jd);
+  const sunLon = A.solar.apparentLongitude(T) * RAD2DEG;
+  const moonLon = A.moonposition.position(jd).lon * RAD2DEG;
+  const elongation = (((moonLon - sunLon) % 360) + 360) % 360;
+  const illuminated = (1 - Math.cos(elongation / RAD2DEG)) / 2;
+
+  // Last new moon at or before unixTime
+  const lunationYears = SYNODIC_MONTH_DAYS / DAYS_PER_YEAR;
+  let y = unixToDecimalYear(unixTime) + lunationYears;
+  let lastNew = null;
+  for (let i = 0; i < 4; i++, y -= lunationYears) {
+    const t = jdeToUnix(A.moonphase.newMoon(y));
+    if (t <= unixTime) { lastNew = t; break; }
+  }
+  const ageDays = lastNew !== null ? (unixTime - lastNew) / 86400
+                                   : elongation / 360 * SYNODIC_MONTH_DAYS;
+
+  // Named phases: the four principal phases within ±1 day (~12 deg)
+  const names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous',
+                 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+  const tol = 12;
+  let idx;
+  if (elongation < tol || elongation > 360 - tol) idx = 0;
+  else if (Math.abs(elongation - 90) < tol) idx = 2;
+  else if (Math.abs(elongation - 180) < tol) idx = 4;
+  else if (Math.abs(elongation - 270) < tol) idx = 6;
+  else idx = elongation < 90 ? 1 : elongation < 180 ? 3 : elongation < 270 ? 5 : 7;
+
+  return { elongation, illuminated, waxing: elongation < 180, ageDays, name: names[idx] };
+}
+
+// SVG of the Moon disc with its lit part. As seen from the northern
+// hemisphere the waxing Moon is lit on the right; southern (latDeg < 0)
+// mirrored. The terminator is a half ellipse with the x radius
+// r * |cos(elongation)|.
+function moonPhaseSvg(info, size = 64, latDeg = 1) {
+  const r = size / 2 - 1;
+  const c = size / 2;
+  const rx = r * Math.abs(Math.cos(info.elongation / RAD2DEG));
+  const crescent = info.illuminated < 0.5;
+  // Lit limb on the right: top -> right -> bottom, then the terminator back
+  // to the top, bulging to the right for a crescent, to the left for gibbous
+  const d = `M ${c} ${c - r} A ${r} ${r} 0 0 1 ${c} ${c + r} ` +
+            `A ${rx.toFixed(2)} ${r} 0 0 ${crescent ? 0 : 1} ${c} ${c - r} Z`;
+  const litRight = info.waxing === (latDeg >= 0);
+  const flip = litRight ? '' : ` transform="matrix(-1 0 0 1 ${size} 0)"`;
+  const pct = Math.round(info.illuminated * 100);
+  return `<svg class="moon-disc" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${info.name}, ${pct}% illuminated">` +
+    `<circle cx="${c}" cy="${c}" r="${r}" fill="#2a2f3a" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>` +
+    (info.illuminated > 0.005 ? `<path d="${d}" fill="#e8e6dc"${flip}/>` : '') +
+    `</svg>`;
+}
+
+// "Tue 2026-11-24": weekday and date in the display time zone
+function formatWeekdayDate(unixSec, tz = getDisplayTimeZone()) {
+  const wd = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short' })
+    .format(new Date(unixSec * 1000));
+  const p = zonedParts(unixSec, tz);
+  return `${wd} ${p.year}-${__pad2(p.month)}-${__pad2(p.day)}`;
+}
+
 // HH:MM in the display time zone (the offset argument is ignored)
 function formatTimeString(unixTime, _timezoneOffsetSeconds = 0) {
   return formatClock(unixTime);
