@@ -310,7 +310,9 @@
         row('Station sensors', s.data.sensors, 15 * 60, 'meteo.html') +
         row('Weather (Open-Meteo)', s.data.meteo, 90 * 60, 'meteo.html') +
         row('Forecast', s.data.forecast, 90 * 60, 'meteo.html') +
-        row('Aurora (NOAA)', s.data.aurora, 30 * 60, 'aurora.html');
+        row('Aurora (NOAA)', s.data.aurora, 30 * 60, 'aurora.html') +
+        // downloaded once a day (satellite_update_interval), warn after 2 days
+        row('Satellites (CelesTrak)', s.data.satellites, 2 * 86400, 'dashboard.html');
     }
     function renderHardware(s) {
       const h = s.host;

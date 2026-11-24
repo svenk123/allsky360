@@ -29,6 +29,7 @@ const path = require('path');
 const TIMER_INTERVAL_S = {
     'allsky360-meteo.service': 30 * 60,
     'allsky360-aurora.service': 5 * 60,
+    'allsky360-satellites.service': 2 * 3600,
     'allsky360-mount-position.service': 60
 };
 const STALE_FACTOR = 3;
@@ -38,6 +39,7 @@ const LABELS = {
     'allsky360-api.service': 'Web API',
     'allsky360-meteo.service': 'Meteo (Open-Meteo)',
     'allsky360-aurora.service': 'Aurora (NOAA/ESA)',
+    'allsky360-satellites.service': 'Satellites (CelesTrak)',
     'allsky360-mount-position.service': 'Mount position',
     'allsky360-sensors.service': 'Station sensors'
 };
@@ -198,7 +200,7 @@ function createSystemStatus(opts) {
 
     async function build() {
         const now = Date.now() / 1000;
-        const [svcs, temps, disks, dbs, latestImage, sensors, meteo, aurora, forecast] = await Promise.all([
+        const [svcs, temps, disks, dbs, latestImage, sensors, meteo, aurora, forecast, satellites] = await Promise.all([
             readServices(),
             readTemperatures(),
             readDisks({ images: path.join(publicPath, 'images'), database: dbPath, system: '/' }),
@@ -207,7 +209,8 @@ function createSystemStatus(opts) {
             readJson(path.join(publicPath, 'latest_sensor_data.json')),
             readJson(path.join(publicPath, 'latest_meteo_data.json')),
             readJson(path.join(publicPath, 'latest_aurora_data.json')),
-            readJson(path.join(publicPath, 'forecast_meteo.json'))
+            readJson(path.join(publicPath, 'forecast_meteo.json')),
+            readJson(path.join(publicPath, 'satellites.json'))
         ]);
 
         const checks = [];
@@ -274,7 +277,10 @@ function createSystemStatus(opts) {
             dataAge('sensors', sensors, 'timestamp', 'latest_sensor_data.json'),
             dataAge('meteo', meteo, 'timestamp', 'latest_meteo_data.json'),
             dataAge('aurora', aurora, 'observation_time', 'latest_aurora_data.json'),
-            dataAge('forecast', forecast, 'generated', 'forecast_meteo.json')
+            dataAge('forecast', forecast, 'generated', 'forecast_meteo.json'),
+            // timestamp 0: never downloaded (the file only carries the error)
+            dataAge('satellites', satellites && satellites.timestamp > 0 ? satellites : null,
+                    'timestamp', 'satellites.json')
         ]);
 
         // Temperatures: the junction (tj) is the hottest point of the Orin

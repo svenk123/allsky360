@@ -161,8 +161,8 @@ Step by step: [GETTING_STARTED.md](GETTING_STARTED.md#5-calibrate-the-image-geom
   the API token (`api-token` in `config.ini`); the browser asks for it on the
   first click and keeps it until the tab is closed. Without a token in
   `config.ini` the API refuses these actions.
-* **Health checks**: are the latest image, the weather and aurora data and
-  the station sensors up to date.
+* **Health checks**: are the latest image, the weather and aurora data,
+  the satellite elements and the station sensors up to date.
 * **Storage**: disk usage and the range of daily databases.
 * **Hardware** and **Control cabinet**: host, uptime, memory and – with the
   cabinet sensor – temperature, humidity and the distance to the dew point.
