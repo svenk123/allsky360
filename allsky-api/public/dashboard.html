@@ -17,6 +17,7 @@
 
   <script src="js/allsky-common.js"></script>
   <script src="js/meteors.js"></script>
+  <script src="js/milkyway.js"></script>
   <script src="js/satellites.js"></script>
   <script src="js/satellite.bundle.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -278,7 +279,7 @@
         <label class="ctrl-label">
           <input type="checkbox" id="equatorialGridCheckbox" onchange="toggleEquatorialGridOverlay()"> RA/DEC
         </label>
-        <label class="ctrl-label">
+        <label class="ctrl-label" title="Brightest stars and the outline of the Milky Way">
           <input type="checkbox" id="brightestStarsGridCheckbox" onchange="toggleBrightestStarsOverlay()"> Stars
         </label>
         <label class="ctrl-label">
@@ -1643,6 +1644,7 @@
           ctx.clip();
         }
         ctx.font = "10px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        drawMilkyWayOutline(ctx, latitude, longitude, imageTimestamp);
         for (const poi of brightestStarsPoi) {
           const { azimuth, altitude } = raDecToAzAlt(poi.ra, poi.dec, latitude, longitude, imageTimestamp);
           if (altitude >= 0) {

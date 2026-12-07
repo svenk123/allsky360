@@ -70,7 +70,7 @@ Overlays (checkboxes above the image):
 |---|---|
 | Az Grid | Altitude/azimuth grid with cardinal directions |
 | RA/DEC | Equatorial grid |
-| Stars | Names of the brightest stars |
+| Stars | Names of the brightest stars and the outline of the Milky Way |
 | Meteors | Radiants of the active meteor showers |
 | Sun/Moon | Position of sun and moon |
 | Satellites | Satellites of the CelesTrak group `satellite_group`: their track during the exposure and a dot where they are at its end; faint in the Earth's shadow, nothing while the sun is above −6°. Needs `allsky360-satellites.timer`; the tooltip of the checkbox shows the age of the data |

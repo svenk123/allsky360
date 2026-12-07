@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   dashboard overlay *Satellites* computes their tracks during the exposure
   with satellite.js (faint in the Earth's shadow, hidden in daylight);
   `satellite_group`, `satellite_update_interval`, `satellite_min_altitude`.
+- Dashboard overlay *Stars* also shows the outline of the Milky Way.
 - `allsky360-keogram` and `allsky360-startrails` for every night, created by
   `endofnight.sh` and shown on the new page `night.html` (`/api/nights`).
 - `allsky360-mount-position`: reads the INDIGO mount position (read-only) into
