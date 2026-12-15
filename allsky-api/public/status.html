@@ -241,25 +241,8 @@
       }).join('');
     }
 
-    // Service control requires the api-token from config.ini. It is asked for
-    // once and kept in sessionStorage, so it is gone when the tab is closed.
-    const TOKEN_KEY = 'allsky360-api-token';
-    function getApiToken(forcePrompt) {
-      let token = null;
-      try { token = sessionStorage.getItem(TOKEN_KEY); } catch {}
-      if (!token || forcePrompt) {
-        token = window.prompt('API token (api-token in config.ini):', '');
-        if (!token) return null;
-        try { sessionStorage.setItem(TOKEN_KEY, token); } catch {}
-      }
-      return token;
-    }
-    function forgetApiToken() { try { sessionStorage.removeItem(TOKEN_KEY); } catch {} }
-    function postServiceAction(unit, action, token) {
-      return fetch(`api/services/${action}?service=${encodeURIComponent(unit)}`, {
-        method: 'POST', headers: { 'X-API-Token': token }
-      });
-    }
+    // Service control requires the api-token from config.ini
+    // (postWithApiToken() in allsky-common.js asks for it).
     async function controlService(unit, action) {
       const msg = document.getElementById('msg-bar');
       const svc = lastStatus?.services.find(s => s.unit === unit);
@@ -268,16 +251,8 @@
       const done  = action === 'start' ? 'started'  : action === 'stop' ? 'stopped'  : isTimer ? 'triggered' : 'restarted';
       msg.className = ''; msg.textContent = `${doing} ${label}…`;
       try {
-        let token = getApiToken(false);
-        if (!token) { msg.className = 'err'; msg.textContent = `${label}: cancelled, no API token entered.`; return; }
-        let res = await postServiceAction(unit, action, token);
-        if (res.status === 401) {
-          // stored token wrong or outdated: ask once more
-          forgetApiToken();
-          token = getApiToken(true);
-          if (token) res = await postServiceAction(unit, action, token);
-        }
-        if (res.status === 401) forgetApiToken();
+        const res = await postWithApiToken(`api/services/${action}?service=${encodeURIComponent(unit)}`);
+        if (!res) { msg.className = 'err'; msg.textContent = `${label}: cancelled, no API token entered.`; return; }
         const data = await res.json();
         if (res.ok && data.status === 'success') { msg.className = 'ok'; msg.textContent = `${label} ${done}.`; }
         else { msg.className = 'err'; msg.textContent = `${label} ${action} failed: ${data.error || 'unknown error'}`; }

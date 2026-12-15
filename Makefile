@@ -344,7 +344,7 @@ endif
 -include $(wildcard $(OBJDIR)/*.d)
 
 # Build for utils
-tools: timelapse meteo aurora satellites mount-position cameras panorama sensors keogram startrails
+tools: timelapse meteo aurora satellites mount-position cameras panorama sensors heater keogram startrails
 
 timelapse:
 	@echo "Building timelapse tool"
@@ -381,6 +381,10 @@ panorama:
 sensors:
 	@echo "Building RS485/Modbus sensors tool"
 	@$(MAKE) -C tools/sensors
+
+heater:
+	@echo "Building dew heater tool"
+	@$(MAKE) -C tools/heater
 
 keogram:
 	@echo "Building keogram tool"
@@ -444,7 +448,8 @@ SYSTEMCTL         := systemctl
 OBSOLETE_UNITS := allsky360-location
 START_MANUALLY_UNITS := allsky360-camera.service allsky360-aurora.timer \
                         allsky360-meteo.timer allsky360-satellites.timer \
-                        allsky360-mount-position.timer allsky360-sensors.service
+                        allsky360-mount-position.timer allsky360-sensors.service \
+                        allsky360-heater.service
 
 APP_DIR           := /opt/allsky360/bin
 SYSTEMD_DIR       := /etc/systemd/system
@@ -570,6 +575,7 @@ binaries:
 	$(INSTALL) -o root -g root -m 755 tools/aurora/bin/allsky360-aurora $(APP_DIR)
 	$(INSTALL) -o root -g root -m 755 tools/satellites/bin/allsky360-satellites $(APP_DIR)
 	$(INSTALL) -o root -g root -m 755 tools/sensors/bin/allsky360-sensors $(APP_DIR)
+	$(INSTALL) -o root -g root -m 755 tools/heater/bin/allsky360-heater $(APP_DIR)
 	$(INSTALL) -o root -g root -m 755 tools/keogram/bin/allsky360-keogram $(APP_DIR)
 	$(INSTALL) -o root -g root -m 755 tools/startrails/bin/allsky360-startrails $(APP_DIR)
 	$(INSTALL) -o root -g root -m 755 tools/indigo-mount-position/bin/indigo_mount_position $(APP_DIR)
@@ -641,6 +647,7 @@ systemd:
 	$(INSTALL) -m 644 etc/systemd/system/allsky360-satellites.service $(SYSTEMD_DIR)/
 	$(INSTALL) -m 644 etc/systemd/system/allsky360-meteo.service $(SYSTEMD_DIR)/
 	$(INSTALL) -m 644 etc/systemd/system/allsky360-sensors.service $(SYSTEMD_DIR)/
+	$(INSTALL) -m 644 etc/systemd/system/allsky360-heater.service $(SYSTEMD_DIR)/
 	$(INSTALL) -m 644 etc/systemd/system/allsky360-mount-position.service $(SYSTEMD_DIR)/
 	# Timer
 	$(INSTALL) -m 644 etc/systemd/system/allsky360-aurora.timer $(SYSTEMD_DIR)/
@@ -825,6 +832,7 @@ uninstall:
 	rm -f $(APP_DIR)/allsky360-aurora
 	rm -f $(APP_DIR)/allsky360-satellites
 	rm -f $(APP_DIR)/allsky360-mount-position $(APP_DIR)/allsky360-location
+	rm -f $(APP_DIR)/allsky360-heater
 	rm -f $(APP_DIR)/allsky360-sensors $(APP_DIR)/indigo_mount_position $(APP_DIR)/indigo_cameras
 
 	@echo "Removing legacy cron files (replaced by systemd timers)..."
@@ -841,7 +849,7 @@ uninstall:
 	@# make runs /bin/sh (dash): no {service,timer} brace expansion, so list
 	@# the files; '-' because a unit may not be installed
 	@# allsky360-location: removed tool, cleaned up on old installations
-	@for t in aurora meteo satellites location mount-position sensors; do \
+	@for t in aurora meteo satellites location mount-position sensors heater; do \
 	    $(SYSTEMCTL) disable --now allsky360-$$t.timer 2>/dev/null || true; \
 	    $(SYSTEMCTL) disable --now allsky360-$$t.service 2>/dev/null || true; \
 	    rm -f $(SYSTEMD_DIR)/allsky360-$$t.service $(SYSTEMD_DIR)/allsky360-$$t.timer; \
@@ -915,5 +923,5 @@ help:
 	@echo "  make help            - Show this help"
 	@echo "  make log             - View live logs"
 
-.PHONY: all clean install uninstall tests help FORCE polkit sensors satellites keogram startrails node-deps node-check node-build node-install yolo yolo-check yolov11
+.PHONY: all clean install uninstall tests help FORCE polkit sensors heater satellites keogram startrails node-deps node-check node-build node-install yolo yolo-check yolov11
 

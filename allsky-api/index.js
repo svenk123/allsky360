@@ -6,6 +6,7 @@ const sqlite3 = require('sqlite3');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const crypto = require('crypto');
+const net = require('net');
 const { pipeline } = require('stream');
 
 // Simple parser for key=value config files
@@ -111,7 +112,8 @@ const ALLOWED_SERVICES = [
     'allsky360-aurora.service',
     'allsky360-satellites.service',
     'allsky360-mount-position.service',
-    'allsky360-sensors.service'
+    'allsky360-sensors.service',
+    'allsky360-heater.service'
 ];
 
 // Services of Type=oneshot that are started by a timer. Between two runs the
@@ -252,6 +254,55 @@ function requireServiceAuth(req, res) {
     }
 
     return true;
+}
+
+// Control socket of allsky360-heater.service (RuntimeDirectory of the unit).
+// The API never touches the GPIO itself: it has no devices (PrivateDevices).
+const HEATER_SOCKET = process.env.HEATER_SOCKET || '/run/allsky360-heater/heater.sock';
+
+/**
+ * Send one command (STATUS, ON, OFF) to allsky360-heater and resolve with its
+ * JSON answer. Never rejects: connection problems resolve with ok=false and
+ * code 'not_running' or 'timeout'.
+ */
+function heaterCommand(command) {
+    return new Promise((resolve) => {
+        let data = '';
+        let finished = false;
+        const sock = net.createConnection(HEATER_SOCKET);
+        const finish = (result) => {
+            if (finished) return;
+            finished = true;
+            sock.destroy();
+            resolve(result);
+        };
+        sock.setTimeout(3000, () => finish({
+            ok: false, code: 'timeout', message: 'The heater service does not answer'
+        }));
+        sock.on('connect', () => sock.write(command + '\n'));
+        sock.on('data', (chunk) => {
+            data += chunk;
+            if (data.length > 4096) finish({ ok: false, code: 'bad_reply', message: 'Reply too long' });
+        });
+        sock.on('end', () => {
+            try { finish(JSON.parse(data)); }
+            catch { finish({ ok: false, code: 'bad_reply', message: 'Invalid reply from the heater service' }); }
+        });
+        sock.on('error', (err) => finish({
+            ok: false, code: 'not_running',
+            message: (err.code === 'ENOENT' || err.code === 'ECONNREFUSED')
+                ? 'The heater service is not running (allsky360-heater.service)'
+                : `Cannot reach the heater service: ${err.code || err.message}`
+        }));
+    });
+}
+
+function sendHeaterResult(res, result) {
+    const status = result.ok ? 200
+        : (result.code === 'not_running' || result.code === 'timeout' || result.code === 'bad_reply') ? 503
+        : 409;   // unavailable (line busy/missing), too_fast, gpio_error
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(result));
 }
 
 /**
@@ -607,6 +658,19 @@ const server = http.createServer((req, res) => {
             res.writeHead(500, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Failed to read the system status', detail: err.message }));
         });
+
+    // API call: /api/heater/status (read only, no token)
+    } else if (pathname === '/api/heater/status') {
+        heaterCommand('STATUS').then(result => sendHeaterResult(res, result));
+
+    // API call: /api/heater/on, /api/heater/off (POST + X-API-Token, like the
+    // service control). Only on/off of the configured output: the output
+    // itself comes from heater_output in the heater service, not from here.
+    } else if (pathname === '/api/heater/on' || pathname === '/api/heater/off') {
+        if (!requireServiceAuth(req, res)) return;
+        const command = pathname.endsWith('/on') ? 'ON' : 'OFF';
+        console.log(`Heater ${command} requested from ${req.socket.remoteAddress}`);
+        heaterCommand(command).then(result => sendHeaterResult(res, result));
 
     // API call: /api/services/status?service=SERVICE_NAME
     } else if (pathname === '/api/services/status') {

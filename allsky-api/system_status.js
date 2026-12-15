@@ -41,7 +41,8 @@ const LABELS = {
     'allsky360-aurora.service': 'Aurora (NOAA/ESA)',
     'allsky360-satellites.service': 'Satellites (CelesTrak)',
     'allsky360-mount-position.service': 'Mount position',
-    'allsky360-sensors.service': 'Station sensors'
+    'allsky360-sensors.service': 'Station sensors',
+    'allsky360-heater.service': 'Dew heater'
 };
 
 const IMAGE_WARN_S = 10 * 60;      // latest image older: warning

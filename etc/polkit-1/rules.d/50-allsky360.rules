@@ -24,6 +24,7 @@ polkit.addRule(function (action, subject) {
         "allsky360-satellites.service",
         "allsky360-mount-position.service",
         "allsky360-sensors.service",
+        "allsky360-heater.service",
         // start/stop of the timer-driven services switch their timers
         "allsky360-aurora.timer",
         "allsky360-meteo.timer",

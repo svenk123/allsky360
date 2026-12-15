@@ -347,6 +347,7 @@ int load_config(const char *filename, config_t *config) {
 
   config->heater_output = 0;
   snprintf(config->heater_sensor, sizeof(config->heater_sensor), "camera");
+  config->heater_max_on_minutes = 120;
 
   config->satellite_min_altitude = 10.0;
 
@@ -855,6 +856,8 @@ int load_config(const char *filename, config_t *config) {
       else if (strcmp(key, "heater_sensor") == 0)
         config_copy_string(config->heater_sensor, sizeof(config->heater_sensor),
                            key, value);
+      else if (strcmp(key, "heater_max_on_minutes") == 0)
+        config->heater_max_on_minutes = atoi(value);
 
       else if (strcmp(key, "satellite_min_altitude") == 0)
         config->satellite_min_altitude = atof(value);
@@ -1088,6 +1091,15 @@ int load_config(const char *filename, config_t *config) {
               "camera), using camera\n",
               filename, config->heater_sensor);
     snprintf(config->heater_sensor, sizeof(config->heater_sensor), "camera");
+  }
+  /* Same range as allsky360-heater, which uses 120 for invalid values */
+  if (config->heater_max_on_minutes < 0 || config->heater_max_on_minutes > 1440) {
+    if (warn_unknown_keys)
+      fprintf(stderr,
+              "WARNING: %s: heater_max_on_minutes %d is outside 0..1440, "
+              "using 120\n",
+              filename, config->heater_max_on_minutes);
+    config->heater_max_on_minutes = 120;
   }
 
   warn_unknown_keys = 0;
@@ -1332,6 +1344,8 @@ int show_config(config_t *config) {
   printf("heater_output: %d%s\n", config->heater_output,
          config->heater_output ? "" : " (no heater)");
   printf("heater_sensor: %s\n", config->heater_sensor);
+  printf("heater_max_on_minutes: %d%s\n", config->heater_max_on_minutes,
+         config->heater_max_on_minutes ? "" : " (no limit)");
   printf("satellite_min_altitude: %.1f\n", config->satellite_min_altitude);
   printf("image_directory: %s\n", config->image_directory);
   printf("raw_dump_directory: %s\n", config->raw_dump_directory);

@@ -200,6 +200,10 @@ heater_output=0
 # Source of the heater temperature shown in the widget:
 #   camera = sensor temperature of the camera (INDIGO CCD_TEMPERATURE)
 heater_sensor=camera
+# allsky360-heater switches the heater off after this many minutes (safety
+# limit for the switch on the dashboard), 0 = no limit, at most 1440.
+# The heater is always off after a restart of the service or the system.
+heater_max_on_minutes=120
 
 # Satellites
 ######################

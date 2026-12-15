@@ -1142,6 +1142,42 @@ async function fetchConfig(force = false) {
 }
 
 
+// ── API token for privileged requests (service control, heater) ──
+// The api-token from config.ini is asked for once and kept in
+// sessionStorage, so it is gone when the tab is closed.
+const API_TOKEN_KEY = 'allsky360-api-token';
+function getApiToken(forcePrompt) {
+  let token = null;
+  try { token = sessionStorage.getItem(API_TOKEN_KEY); } catch {}
+  if (!token || forcePrompt) {
+    token = window.prompt('API token (api-token in config.ini):', '');
+    if (!token) return null;
+    try { sessionStorage.setItem(API_TOKEN_KEY, token); } catch {}
+  }
+  return token;
+}
+function forgetApiToken() { try { sessionStorage.removeItem(API_TOKEN_KEY); } catch {} }
+
+/**
+ * POST to a privileged endpoint with the X-API-Token header. Asks for the
+ * token when none is stored and once more after a 401 (token wrong or
+ * changed). Resolves with the Response, or null when no token was entered.
+ */
+async function postWithApiToken(url) {
+  let token = getApiToken(false);
+  if (!token) return null;
+  const post = (t) => fetch(url, { method: 'POST', headers: { 'X-API-Token': t } });
+  let res = await post(token);
+  if (res.status === 401) {
+    forgetApiToken();
+    token = getApiToken(true);
+    if (!token) return null;
+    res = await post(token);
+  }
+  if (res.status === 401) forgetApiToken();
+  return res;
+}
+
 // Learn the station time zone on every page (cached by fetchConfig)
 if (typeof window !== 'undefined' && typeof fetch === 'function')
   fetchConfig();

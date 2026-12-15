@@ -189,6 +189,9 @@ typedef struct {
      * temperature ("camera" = CCD_TEMPERATURE of the camera) */
     int heater_output;
     char heater_sensor[32];
+    /* allsky360-heater switches the heater off after this many minutes,
+     * 0 = no limit */
+    int heater_max_on_minutes;
 
     /* Satellites overlay of the dashboard: not drawn below this altitude
      * (deg). satellite_group / satellite_update_interval belong to

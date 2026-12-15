@@ -10,7 +10,8 @@ http://<hostname>:3000/
 The address opens the **Dashboard**. The port is set with `api-port`, the
 listen address with `api-bind` (see [CONFIGURATION.md](CONFIGURATION.md)).
 All pages only read data; the only actions are the service buttons on the
-*System Status* page, which need the API token.
+*System Status* page and the heater switch on the *Dashboard*, which need the
+API token.
 
 <!-- TODO: screenshots of the pages in docs/images/ -->
 
@@ -63,6 +64,15 @@ with a rising/falling arrow for the moon, rise and set), the moon phase
 date of the next new moon, first quarter, full moon and last quarter), the
 altitude of both over 24 h, the coming night, weather, aurora and – with a
 mount – the mount position. The image updates automatically after every capture.
+
+With `heater_output` set, the *Heater* panel shows the state of the dew
+heater, when it switches off by itself (`heater_max_on_minutes`), its
+temperature and a switch. The switch needs the API token (asked for on the
+first click) and `allsky360-heater.service`; the panel shows the state the
+service reports, refreshed every 30 s, and why it cannot switch (service not
+running, output in use by another program). After a restart of the service
+or the system the heater is off. See
+[TOOLS.md](TOOLS.md#10-allsky360-heater-dew-heater).
 
 Overlays (checkboxes above the image):
 

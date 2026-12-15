@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `make camera-run` runs the camera in the foreground like the service.
 - Tone curve, Reinhard tone mapping and automatic gamma (`tone_curve`,
   `reinhard_tonemap`, `auto_gamma`).
+- `allsky360-heater`: service that holds the dew heater output (OUT1-OUT4 of
+  the I/O board) and switches it from the dashboard (`POST /api/heater/on|off`
+  with the API token); off at every start, automatic switch-off after
+  `heater_max_on_minutes` (default 120).
 
 ### Changed
 - Builds on JetPack 7.2 (INDIGO 3, CUDA 13, gcc 13); API on Node.js 24.

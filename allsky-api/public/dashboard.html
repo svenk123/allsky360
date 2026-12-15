@@ -197,6 +197,7 @@
       transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
     }
     .heater-switch:hover { color: var(--text); }
+    .heater-switch:disabled { opacity: 0.5; cursor: default; }
     .heater-switch.on { background: rgba(224,163,58,0.16); border-color: rgba(224,163,58,0.45); color: var(--text); }
 
   </style>
@@ -1022,11 +1023,14 @@
     // I/O board). The temperature comes from the source in heater_sensor;
     // "camera" = sensor temperature of the camera (sensor_temperature in the
     // image JSON, read from INDIGO CCD_TEMPERATURE).
-    // The switch is a placeholder: it only changes the displayed state, the
-    // output itself is not switched yet.
+    // The output is held by allsky360-heater.service; state and switching go
+    // through /api/heater/* (switching needs the api-token). The widget only
+    // shows the state the service reports, never an assumed one.
     let heaterOutput   = 0;
     let heaterSensor   = 'camera';
-    let heaterOn       = false;
+    let heaterStatus   = null;   // last answer of /api/heater/status
+    let heaterMessage  = null;   // error of the last request
+    let heaterBusy     = false;  // switch request running
     let heaterTemp     = null;   // °C
     let heaterTempTime = null;   // Unix time of the reading
     const HEATER_SENSOR_TEXT = { camera: 'Camera sensor' };
@@ -1040,23 +1044,65 @@
         return;
       }
       const tempText = heaterTemp != null ? heaterTemp.toFixed(1) : '—';
+      const state    = heaterStatus ? heaterStatus.state : null;   // on, off, unavailable
+      const isOn     = state === 'on';
+      const stateText = state === 'on' ? 'On' : state === 'off' ? 'Off'
+                      : state === 'unavailable' ? 'Not available' : '—';
+      const canSwitch = (state === 'on' || state === 'off') && !heaterBusy;
+      const autoOff   = isOn && heaterStatus.auto_off_at
+        ? `<div>Switches off at <span>${formatClock(heaterStatus.auto_off_at)}</span></div>` : '';
+      const note = heaterMessage || (heaterStatus && heaterStatus.error) || '';
       el.innerHTML = `<div class="metadata-section">
         <h2>Heater <span class="h2-sub">· OUT${heaterOutput}</span></h2>
-        <div>State <span class="${heaterOn ? 'warn' : ''}">${heaterOn ? 'On' : 'Off'}</span></div>
+        <div>State <span class="${isOn ? 'warn' : ''}">${stateText}</span></div>
+        ${autoOff}
         <div>Heater temperature (°C) <span>${tempText}</span></div>
         <div>Sensor <span>${escapeHtml(HEATER_SENSOR_TEXT[heaterSensor] || heaterSensor)}</span></div>
         ${heaterTempTime != null ? `<div>Measured <span>${formatClock(heaterTempTime, { seconds: true })}</span></div>` : ''}
         <div class="heater-ctrl">
-          <button type="button" class="heater-switch${heaterOn ? ' on' : ''}" onclick="toggleHeater()"
-                  aria-pressed="${heaterOn}">${heaterOn ? 'Switch off' : 'Switch on'}</button>
+          <button type="button" class="heater-switch${isOn ? ' on' : ''}" onclick="toggleHeater()"
+                  aria-pressed="${isOn}" ${canSwitch ? '' : 'disabled'}>${heaterBusy ? '…' : isOn ? 'Switch off' : 'Switch on'}</button>
         </div>
-        <div class="cond-note">Switching is not connected to the output yet.</div>
+        ${note ? `<div class="cond-note">${escapeHtml(note)}</div>` : ''}
       </div>`;
       card.style.display = '';
     }
 
-    function toggleHeater() {
-      heaterOn = !heaterOn;
+    // State from allsky360-heater.service (no token needed)
+    async function loadHeaterStatus() {
+      if (!(heaterOutput > 0) || heaterBusy) return;
+      try {
+        const res  = await fetch('api/heater/status', { cache: 'no-store' });
+        const data = await res.json();
+        heaterStatus  = data.state ? data : null;
+        heaterMessage = data.state ? null : (data.message || 'Heater state unknown');
+      } catch (e) {
+        heaterStatus  = null;
+        heaterMessage = 'Heater state unknown: ' + e.message;
+      }
+      updateHeaterWidget();
+    }
+
+    async function toggleHeater() {
+      if (heaterBusy || !heaterStatus) return;
+      const action = heaterStatus.state === 'on' ? 'off' : 'on';
+      heaterBusy = true;
+      heaterMessage = null;
+      updateHeaterWidget();
+      try {
+        const res = await postWithApiToken(`api/heater/${action}`);
+        if (!res) {
+          heaterMessage = 'Cancelled, no API token entered.';
+        } else {
+          const data = await res.json();
+          if (data.state) heaterStatus = data;
+          if (!res.ok || data.ok === false)
+            heaterMessage = `Switching ${action} failed: ${data.message || data.error || res.status}`;
+        }
+      } catch (e) {
+        heaterMessage = `Switching ${action} failed: ${e.message}`;
+      }
+      heaterBusy = false;
       updateHeaterWidget();
     }
 
@@ -1259,6 +1305,7 @@
       const satMin    = Number(configData.satellite_min_altitude);
       satelliteMinAltitude = Number.isFinite(satMin) ? satMin : 10;
       updateHeaterWidget();
+      loadHeaterStatus();
       loadingConfig = false;
     }
 
@@ -1929,6 +1976,7 @@
 
     setInterval(loadMountData,    10000);
     setInterval(loadSpektrumData, 60000);
+    setInterval(loadHeaterStatus, 30000);
   </script>
 
 </body>

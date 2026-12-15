@@ -153,12 +153,17 @@ Details: [SENSORS.md](SENSORS.md). All `modbus_*` keys are read by
 ## Heater
 
 Dew heater ring of the camera dome. The dashboard shows the "Heater" widget
-only when a heater output is set.
+only when a heater output is set. The output is held and switched by
+`allsky360-heater.service` ([TOOLS.md](TOOLS.md#10-allsky360-heater-dew-heater));
+the switch on the dashboard needs the `api-token`. The heater is off after
+every restart of the service or the system. Changes take effect after
+`sudo systemctl restart allsky360-heater`.
 
 | Key | Default | Description |
 |---|---|---|
 | `heater_output` | `0` | Output of the I/O board the heater ring is connected to (`1` – `4` = OUT1 – OUT4); `0` = no heater, widget hidden |
 | `heater_sensor` | `camera` | Source of the heater temperature: `camera` = sensor temperature of the camera (INDIGO `CCD_TEMPERATURE`); no other sources yet |
+| `heater_max_on_minutes` | `120` | The heater service switches the heater off after this many minutes (`0` = no limit, at most `1440`) |
 
 ## Satellites
 

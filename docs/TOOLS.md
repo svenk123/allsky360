@@ -17,6 +17,7 @@ Here's what's in the `tools/` directory:
 * **allsky360-startrails** – Stacks the night images into star trails (brightest value of every pixel)
 * **allsky360-mount-position** – Reads the position of the telescope mount into `mount.json` (read-only)
 * **allsky360-satellites** – Downloads the orbital elements of a CelesTrak satellite group into `satellites.json` for the dashboard overlay
+* **allsky360-heater** – Holds the dew heater output of the I/O board and switches it on request of the dashboard
 
 Each tool has its own Makefile, so you can build them individually if you want.
 
@@ -810,6 +811,74 @@ file.
 
 ---
 
+## 10. allsky360-heater (dew heater)
+
+Switches the dew heater ring of the camera dome on the output `heater_output`
+(`OUT1` – `OUT4`) of the I/O board, a PCA9534 I²C GPIO expander whose lines
+are named `OUT1` … `OUT4` (found by name, the `gpiochip` number may change).
+Runs continuously as `allsky360-heater.service`; with `heater_output=0` it
+exits at once and the service stays inactive.
+
+**Why a service of its own:** the PCA9534 drops an output to LOW as soon as
+the process holding the GPIO line ends. The service holds exactly the heater
+line for its whole lifetime; the web API has no access to devices
+(`PrivateDevices=yes`) and only talks to the service over a Unix socket.
+
+**Safety:**
+
+* The heater is **off at every start** of the service – it never restores an
+  earlier state. Stop, crash, `kill -9` or reboot release the line, and the
+  output drops to LOW: the heater is off.
+* `heater_max_on_minutes` (default `120`, `0` = no limit) switches it off
+  after that time. The timer uses the monotonic clock, so a jump of the system
+  time (NTP after boot) does not shorten or extend it.
+* Switching on is accepted at most every 2 seconds, switching off always.
+* The written value is read back; on an error the line is released (heater
+  off) and requested again every 30 seconds.
+* Only the one line is requested. The other outputs stay free for other
+  programs (e.g. a command-line GPIO tool); the heater line is in turn
+  blocked for them while the service runs. If another program holds the
+  heater line, the service reports `OUTn is in use by '<program>'` and tries
+  again every 30 seconds.
+
+**Control socket:** `/run/allsky360-heater/heater.sock` (mode 0660, only the
+same user or root is served). One command per connection – `STATUS`, `ON` or
+`OFF` – and one JSON line as the answer:
+
+```json
+{"output":3,"line":"OUT3","available":true,"state":"on","since":1796569789,
+ "max_on_minutes":120,"auto_off_at":1796576989,"error":null,"ok":true}
+```
+
+`state`: `on`, `off` or `unavailable` (line missing or in use, see `error`).
+On a refused command `ok` is `false` with `code` (`unavailable`, `too_fast`,
+`gpio_error`, `bad_command`) and `message`.
+
+**Web API:** `GET /api/heater/status` (no token), `POST /api/heater/on` and
+`POST /api/heater/off` with the header `X-API-Token` (like the service
+control; without an `api-token` in `config.ini` switching is disabled).
+HTTP 409 when the service refuses, 503 when it does not run.
+
+**Command line** (as `allskyuser` or root, while the service runs):
+
+```bash
+sudo -u allskyuser /opt/allsky360/bin/allsky360-heater --command status
+sudo -u allskyuser /opt/allsky360/bin/allsky360-heater --command on
+sudo -u allskyuser /opt/allsky360/bin/allsky360-heater --command off
+```
+
+| Option | Description |
+|---|---|
+| `-c`, `--config FILE` | `config.ini` (default `/home/allskyuser/config.ini`) |
+| `-s`, `--socket PATH` | control socket (default `/run/allsky360-heater/heater.sock`) |
+| `-C`, `--command CMD` | client mode: send `on`, `off` or `status` to the running service |
+
+Every switch is logged with its reason: `journalctl -u allsky360-heater`.
+Changes of `heater_output` or `heater_max_on_minutes` take effect after
+`sudo systemctl restart allsky360-heater` – which switches the heater off.
+
+---
+
 ## Building the tools
 
 You can build each tool individually from its directory:
@@ -824,6 +893,7 @@ cd tools/startrails && make
 cd tools/indigo-mount-position && make
 cd tools/sensors && make
 cd tools/satellites && make
+cd tools/heater && make
 ```
 
 Or build all of them at once from the main directory:
