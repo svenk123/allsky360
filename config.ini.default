@@ -212,7 +212,7 @@ heater_max_on_minutes=120
 # allsky-api/public/satellites.json; the dashboard computes their positions
 # for the station ("Satellites" overlay). Only satellites lit by the sun are
 # visible: those in the Earth's shadow are drawn faint, during the day
-# (sun above -6 deg) none.
+# (sun above -6 deg) all of them.
 # CelesTrak group, e.g. visual (about 150 bright satellites), stations,
 # starlink (thousands, slows the dashboard down); see
 # https://celestrak.org/NORAD/elements/

@@ -83,7 +83,8 @@ Overlays (checkboxes above the image):
 | Stars | Names of the brightest stars and the outline of the Milky Way |
 | Meteors | Radiants of the active meteor showers |
 | Sun/Moon | Position of sun and moon |
-| Satellites | Satellites of the CelesTrak group `satellite_group`: their track during the exposure and a dot where they are at its end; faint in the Earth's shadow, nothing while the sun is above −6°. Needs `allsky360-satellites.timer`; the tooltip of the checkbox shows the age of the data |
+| Satellites | Satellites of the CelesTrak group `satellite_group`: their track during the exposure and a dot where they are at its end; faint in the Earth's shadow and while the sun is above −6° (then the sky hides them; drawn anyway to check the overlay by day). Needs `allsky360-satellites.timer`; the tooltip of the checkbox shows the age of the data |
+| Earth shadow | Where satellites cannot be lit by the sun: for every direction the height up to which the line of sight runs in the Earth's shadow. Shaded (darker = higher) where no satellite below 500, 1000 and 2000 km is lit, with contour lines; the dashed orange line marks the highest apogee of the loaded group: inside it no satellite of the group can be lit. Below the image the shadow height in the direction of the mouse pointer. Nothing while the station is in sunlight. The shadow is a cylinder of Earth radius (no atmosphere), so the real shadow is a little larger |
 | Detected stars | The stars found by the SQM detector |
 | Mount | Where the telescope mount points (needs `indigo_mount`) |
 

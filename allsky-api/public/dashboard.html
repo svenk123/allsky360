@@ -292,6 +292,9 @@
         <label class="ctrl-label" id="satellitesLabel">
           <input type="checkbox" id="satellitesCheckbox" onchange="toggleSatellitesOverlay()"> Satellites
         </label>
+        <label class="ctrl-label" id="earthShadowLabel">
+          <input type="checkbox" id="earthShadowCheckbox" onchange="toggleEarthShadowOverlay()"> Earth shadow
+        </label>
         <label class="ctrl-label">
           <input type="checkbox" id="detectedStarsCheckbox" onchange="toggleDetectedStarsOverlay()"> Detected stars
         </label>
@@ -324,6 +327,7 @@
               <span class="sky-badge" id="coord-xy">X: –, Y: –</span>
               <span class="sky-badge" id="coord-azel">Az: –°, El: –°</span>
               <span class="sky-badge" id="coord-radec">RA: –, Dec: –</span>
+              <span class="sky-badge" id="coord-shadow" style="display:none;">Shadow: –</span>
             </div>
           </div>
         </div>
@@ -630,6 +634,7 @@
     let showSunMoon        = false;
     let showSatellites     = false;
     let satelliteMinAltitude = 10;   // satellite_min_altitude (config.json)
+    let showEarthShadow    = false;
     let imageExposureSpan  = 0;      // s, all HDR frames of the image
     let showDetectedStars  = false;
     let starPositions      = [];
@@ -901,8 +906,37 @@
     }
     async function refreshSatellites() {
       await loadSatellites();
+      setSatellitesTooltip(false);
+    }
+    // Only written when it changes: the overlay is redrawn on every mouse move
+    function setSatellitesTooltip(daylight) {
       const label = document.getElementById('satellitesLabel');
-      if (label) label.title = satelliteInfoText();
+      const text = satelliteInfoText() +
+        (daylight ? ` · daylight (sun above ${SATELLITE_SUN_MAX_ALT}°): all drawn faint, not visible in the sky` : '');
+      if (label && label.title !== text) label.title = text;
+    }
+    // Earth shadow: the satellite elements are only needed for the highest
+    // apogee of the group (dashed border)
+    async function toggleEarthShadowOverlay() {
+      showEarthShadow = earthShadowCheckbox.checked;
+      if (showEarthShadow) await loadSatellites();
+      updateAllskyOverlay();
+    }
+    function setEarthShadowTooltip(observerLit, maxApogee) {
+      const label = document.getElementById('earthShadowLabel');
+      if (!label) return;
+      let text;
+      if (!satelliteLibAvailable()) text = 'satellite.js bundle not loaded';
+      else if (observerLit) text = 'The station is in sunlight: no Earth shadow above it';
+      else {
+        text = 'Earth shadow: shaded where no satellite below ' +
+               EARTH_SHADOW_BANDS_KM.join(' / ') + ' km is lit by the sun (darker = higher)';
+        if (maxApogee > 0)
+          text += `; dashed: no satellite of the group "${satelliteData.group}" ` +
+                  `(highest apogee ${Math.round(maxApogee)} km) can be lit there`;
+        text += '. Mouse: shadow height in that direction';
+      }
+      if (label.title !== text) label.title = text;
     }
     // mount.json is only fetched while the "Mount" checkbox is on: without a
     // configured mount the file does not exist and every request is a 404.
@@ -1755,10 +1789,36 @@
         drawHorizontalPOI(ctx, "Moon", moon.azimuth, apparentAltitude(moon.altitude), "lightgray", 12);
       }
 
+      // Earth shadow: per direction the height up to which the line of sight
+      // runs in the shadow (js/satellites.js). Shaded bands from
+      // EARTH_SHADOW_BANDS_KM on, contour lines at the bands and (dashed) at
+      // the highest apogee of the loaded group: inside it no satellite of the
+      // group can be lit
+      if (showEarthShadow && satelliteLibAvailable()) {
+        const g = earthShadowGrid(imageTimestamp + imageExposureSpan / 2, latitude, longitude, altitude);
+        const maxApogee = satelliteMaxApogeeKm();
+        setEarthShadowTooltip(!g || g.observerLit, maxApogee);
+        if (g && !g.observerLit) {
+          ctx.save();
+          if (imageMaskRadius > 0 && imageCenterX > 0 && imageCenterY > 0) {
+            const mc = imageToCanvas(imgEl2, imageCenterX, imageCenterY);
+            ctx.beginPath();
+            ctx.arc(mc.x, mc.y, imageMaskRadius * pxScale, 0, 2 * Math.PI);
+            ctx.clip();
+          }
+          drawEarthShadow(ctx, g, maxApogee);
+          ctx.restore();
+        }
+      }
+
       // Satellites: track during the exposure, dot where the satellite is at
-      // its end; faint in the Earth's shadow; nothing while the sky is bright
-      if (showSatellites && satelliteData && astronomiaAvailable() &&
-          getSunAzAlt(imageTimestamp + imageExposureSpan / 2, latitude, longitude).altitude < SATELLITE_SUN_MAX_ALT) {
+      // its end; faint in the Earth's shadow and in daylight (sun above
+      // SATELLITE_SUN_MAX_ALT), when the sky hides them - drawn anyway, so
+      // the overlay can be checked during the day
+      if (showSatellites && satelliteData && astronomiaAvailable()) {
+        const daylight = getSunAzAlt(imageTimestamp + imageExposureSpan / 2, latitude, longitude).altitude
+                         >= SATELLITE_SUN_MAX_ALT;
+        setSatellitesTooltip(daylight);
         const passes = computeSatellitePasses(imageTimestamp, imageExposureSpan, latitude, longitude,
                                               altitude, satelliteMinAltitude);
         ctx.save();
@@ -1771,7 +1831,7 @@
         ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.lineJoin = "round";
         ctx.font = "10px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
         for (const pass of passes) {
-          const color = pass.lit ? "rgba(120,220,255,0.95)" : "rgba(120,220,255,0.3)";
+          const color = pass.lit && !daylight ? "rgba(120,220,255,0.95)" : "rgba(120,220,255,0.3)";
           ctx.strokeStyle = color; ctx.fillStyle = color;
           ctx.beginPath();
           let pen = false, last = null;
@@ -1857,11 +1917,86 @@
           const { raDeg, decDeg } = azAltToRaDec(latitude, longitude, azTrue, elevation, imageTimestamp);
           coordRaDec.textContent = `RA: ${formatRaHMS(raDeg)}, Dec: ${formatDecDMS(decDeg)}`;
           coordRaDec.style.display = '';
+          const coordShadow = document.getElementById('coord-shadow');
+          const g = showEarthShadow ? earthShadowCache.grid : null;
+          if (g) {
+            const hs = earthShadowHeight(g.frame, azTrue, elevation);
+            coordShadow.textContent = hs <= 0 ? 'Shadow: none'
+              : `Shadow: up to ${Number.isFinite(hs) && hs < 1e5 ? Math.round(hs) + ' km' : '∞'}`;
+            coordShadow.style.display = '';
+          } else coordShadow.style.display = 'none';
         } else {
           coordAzEl.style.display = 'none';
           coordRaDec.style.display = 'none';
+          document.getElementById('coord-shadow').style.display = 'none';
         }
       }
+    }
+
+    // Earth shadow overlay of the allsky image (see the call in
+    // updateAllskyOverlay): filled grid cells per band, contour lines by
+    // marching squares on the az/alt grid
+    function drawEarthShadow(ctx, g, maxApogee) {
+      const CAP = 1e6;   // Infinity (antisolar point) as a number
+      const val = (i, j) => Math.min(CAP, g.h[i][j]);
+      const xy = g.h.map((row, i) => Array.from(row, (_, j) =>
+        azAltToImageXY(j * EARTH_SHADOW_STEP_AZ, i * EARTH_SHADOW_STEP_ALT)));
+      ctx.save();
+      // Bands: every band adds to the shading, so higher = darker
+      for (const band of EARTH_SHADOW_BANDS_KM) {
+        ctx.beginPath();
+        for (let i = 0; i < g.nAlt - 1; i++) {
+          for (let j = 0; j < g.nAz - 1; j++) {
+            const m = (val(i, j) + val(i, j + 1) + val(i + 1, j + 1) + val(i + 1, j)) / 4;
+            if (m < band) continue;
+            const a = xy[i][j], b = xy[i][j + 1], c = xy[i + 1][j + 1], d = xy[i + 1][j];
+            ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
+            ctx.closePath();
+          }
+        }
+        ctx.fillStyle = "rgba(150,120,255,0.13)";
+        ctx.fill();
+      }
+      // Contour lines with a label at their highest point
+      const levels = EARTH_SHADOW_BANDS_KM.map(l => ({ level: l, dashed: false }));
+      if (maxApogee > EARTH_SHADOW_BANDS_KM[0]) levels.push({ level: maxApogee, dashed: true });
+      ctx.lineWidth = 1.5;
+      ctx.font = "10px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      const placed = [];
+      for (const { level, dashed } of levels) {
+        // Crossing of the level on a grid edge, in az/alt
+        const cross = (i1, j1, i2, j2) => {
+          const v1 = val(i1, j1), v2 = val(i2, j2);
+          if ((v1 >= level) === (v2 >= level)) return null;
+          const t = (level - v1) / (v2 - v1);
+          return { alt: (i1 + t * (i2 - i1)) * EARTH_SHADOW_STEP_ALT,
+                   az: (j1 + t * (j2 - j1)) * EARTH_SHADOW_STEP_AZ };
+        };
+        ctx.beginPath();
+        let top = null;
+        for (let i = 0; i < g.nAlt - 1; i++) {
+          for (let j = 0; j < g.nAz - 1; j++) {
+            const pts = [cross(i, j, i, j + 1), cross(i, j + 1, i + 1, j + 1),
+                         cross(i + 1, j + 1, i + 1, j), cross(i + 1, j, i, j)].filter(Boolean);
+            for (let k = 0; k + 1 < pts.length; k += 2) {
+              const p = azAltToImageXY(pts[k].az, pts[k].alt);
+              const q = azAltToImageXY(pts[k + 1].az, pts[k + 1].alt);
+              ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
+              if (!top || pts[k].alt > top.alt) top = { alt: pts[k].alt, x: p.x, y: p.y };
+            }
+          }
+        }
+        ctx.setLineDash(dashed ? [6, 4] : []);
+        ctx.strokeStyle = dashed ? "rgba(255,200,120,0.9)" : "rgba(180,160,255,0.8)";
+        ctx.stroke();
+        // Skipped where the contours crowd (near the antisolar point at dusk)
+        if (top && !placed.some(l => Math.hypot(l.x - top.x, l.y - top.y) < 14)) {
+          placed.push(top);
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.fillText(dashed ? `all (${Math.round(level)} km)` : `${level} km`, top.x + 4, top.y);
+        }
+      }
+      ctx.restore();
     }
 
     // Mouse on allsky canvas

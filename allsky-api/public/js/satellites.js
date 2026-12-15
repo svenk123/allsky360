@@ -5,8 +5,8 @@
 // js/satellite.bundle.min.js, global "Satellite") for the station and the
 // exposure of the image. A satellite is only visible while the sun lights it
 // and the sky is dark: in the Earth's shadow it is returned with lit = false
-// (drawn faint); with the sun above SATELLITE_SUN_MAX_ALT the caller draws
-// nothing.
+// (drawn faint). With the sun above SATELLITE_SUN_MAX_ALT the sky hides
+// them all; the dashboard then draws every satellite faint.
 
 const SATELLITE_SUN_MAX_ALT = -6;      // civil twilight: a brighter sky hides them
 const SATELLITE_RELOAD_MS = 60 * 60 * 1000;
@@ -123,4 +123,101 @@ function satelliteInfoText(nowSec = Date.now() / 1000) {
   if (d.timestamp > 0 && nowSec - d.timestamp > 3 * 86400)
     s += ' · elements older than 3 days, positions inaccurate';
   return s;
+}
+
+// ── Earth shadow ────────────────────────────────────────────────────────
+// For each direction of the sky: up to which height above the ground the
+// line of sight runs in the Earth's shadow. A satellite in that direction
+// below this height is not lit by the sun, so it cannot be seen. The shadow
+// is the cylinder behind the Earth (radius = Earth radius, the same border
+// as shadowFraction() = 0.5 for the satellites; the umbra cone narrows by
+// only ~5 km per 1000 km). The atmosphere is not modelled: it widens the
+// real shadow a little, so the borders are on the safe side.
+
+const EARTH_SHADOW_RADIUS_KM = 6378.137;   // satellite.js earthRadius
+const EARTH_SHADOW_BANDS_KM = [500, 1000, 2000];
+const EARTH_SHADOW_STEP_ALT = 2;           // grid of the overlay, deg
+const EARTH_SHADOW_STEP_AZ = 3;
+const earthShadowCache = { key: '', grid: null };
+
+// Observer (ECF km), local east/north/up axes and the sun direction (ECF,
+// unit vector) for one moment
+function earthShadowFrame(tSec, latDeg, lonDeg, heightM) {
+  const date = new Date(tSec * 1000);
+  const rs = Satellite.sunPos(Satellite.jday(date)).rsun;
+  const s = Satellite.eciToEcf(rs, Satellite.gstime(date));
+  const sl = Math.hypot(s.x, s.y, s.z);
+  const sun = [s.x / sl, s.y / sl, s.z / sl];
+
+  const lat = latDeg * Math.PI / 180, lon = lonDeg * Math.PI / 180;
+  const a = 6378.137, f = 1 / 298.257223563, e2 = f * (2 - f);
+  const sinLat = Math.sin(lat), cosLat = Math.cos(lat);
+  const sinLon = Math.sin(lon), cosLon = Math.cos(lon);
+  const N = a / Math.sqrt(1 - e2 * sinLat * sinLat);
+  const h = (heightM || 0) / 1000;
+  const obs = [(N + h) * cosLat * cosLon, (N + h) * cosLat * sinLon, (N * (1 - e2) + h) * sinLat];
+  return {
+    obs, sun,
+    east:  [-sinLon, cosLon, 0],
+    north: [-sinLat * cosLon, -sinLat * sinLon, cosLat],
+    up:    [cosLat * cosLon, cosLat * sinLon, sinLat]
+  };
+}
+
+// Height (km above the ellipsoid, approx.) up to which the line of sight
+// az/alt (deg) stays in the shadow from the observer on: 0 if the observer
+// is lit, Infinity straight towards the antisolar point
+function earthShadowHeight(fr, azDeg, altDeg) {
+  const az = azDeg * Math.PI / 180, al = altDeg * Math.PI / 180;
+  const ce = Math.cos(al) * Math.sin(az), cn = Math.cos(al) * Math.cos(az), cu = Math.sin(al);
+  const d = [0, 1, 2].map(i => ce * fr.east[i] + cn * fr.north[i] + cu * fr.up[i]);
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const os = dot(fr.obs, fr.sun), ds = dot(d, fr.sun);
+  const po = fr.obs.map((v, i) => v - os * fr.sun[i]);   // parts across the shadow axis
+  const pd = d.map((v, i) => v - ds * fr.sun[i]);
+  const R2 = EARTH_SHADOW_RADIUS_KM * EARTH_SHADOW_RADIUS_KM;
+  const c = dot(po, po) - R2;
+  if (os >= 0 || c >= 0) return 0;                       // observer in sunlight
+  const qa = dot(pd, pd);
+  if (qa < 1e-12) return Infinity;
+  const qb = 2 * dot(po, pd);
+  const t = (-qb + Math.sqrt(qb * qb - 4 * qa * c)) / (2 * qa);   // leaves the cylinder
+  const p = fr.obs.map((v, i) => v + t * d[i]);
+  const r = Math.hypot(p[0], p[1], p[2]);
+  // Earth radius below the point (WGS84, geocentric latitude)
+  const e2 = 0.00669437999014, cos2 = 1 - (p[2] / r) ** 2;
+  const rEarth = 6378.137 * Math.sqrt((1 - e2) / (1 - e2 * cos2));
+  return r - rEarth;
+}
+
+// Shadow heights on the az/alt grid for one moment, cached:
+// grid.h[i][j] at alt = i * STEP_ALT, az = j * STEP_AZ
+function earthShadowGrid(tSec, latDeg, lonDeg, heightM) {
+  if (!satelliteLibAvailable()) return null;
+  const key = [tSec, latDeg, lonDeg, heightM].join('|');
+  if (earthShadowCache.key === key) return earthShadowCache.grid;
+  const fr = earthShadowFrame(tSec, latDeg, lonDeg, heightM);
+  const nAlt = Math.round(90 / EARTH_SHADOW_STEP_ALT) + 1;
+  const nAz = Math.round(360 / EARTH_SHADOW_STEP_AZ) + 1;
+  const h = [];
+  for (let i = 0; i < nAlt; i++) {
+    const row = new Float64Array(nAz);
+    for (let j = 0; j < nAz; j++)
+      row[j] = earthShadowHeight(fr, j * EARTH_SHADOW_STEP_AZ, i * EARTH_SHADOW_STEP_ALT);
+    h.push(row);
+  }
+  const grid = { frame: fr, nAlt, nAz, h, observerLit: earthShadowHeight(fr, 0, 90) === 0 };
+  earthShadowCache.key = key;
+  earthShadowCache.grid = grid;
+  return grid;
+}
+
+// Highest apogee (km) of the loaded satellites: above this shadow height a
+// direction has no lit satellite of the group at all
+function satelliteMaxApogeeKm() {
+  if (!satelliteData || !satelliteData.list.length) return 0;
+  let m = 0;
+  for (const s of satelliteData.list)
+    if (Number.isFinite(s.satrec.alta)) m = Math.max(m, s.satrec.alta * EARTH_SHADOW_RADIUS_KM);
+  return m;
 }

@@ -29,8 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `allsky360-satellites` (timer every 2 hours, download at most daily):
   orbital elements of a CelesTrak group as OMM JSON in `satellites.json`;
   dashboard overlay *Satellites* computes their tracks during the exposure
-  with satellite.js (faint in the Earth's shadow, hidden in daylight);
+  with satellite.js (faint in the Earth's shadow and in daylight);
   `satellite_group`, `satellite_update_interval`, `satellite_min_altitude`.
+- Dashboard overlay *Earth shadow*: per direction the height up to which the
+  line of sight runs in the Earth's shadow, shaded from 500 / 1000 / 2000 km
+  with contour lines; dashed where no satellite of the loaded group (highest
+  apogee) can be lit; the shadow height under the mouse pointer.
 - Dashboard overlay *Stars* also shows the outline of the Milky Way.
 - `allsky360-keogram` and `allsky360-startrails` for every night, created by
   `endofnight.sh` and shown on the new page `night.html` (`/api/nights`).
