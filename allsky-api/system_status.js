@@ -52,6 +52,14 @@ const TEMP_WARN_C = 85;            // SoC junction temperature: warning
 const TEMP_ERROR_C = 95;           // ... error (the Orin throttles near 99 °C)
 const CABINET_DEW_MARGIN_K = 2;    // cabinet air closer to its dew point: warning
 
+// Distance of t to the dew point td, below 0 C to the frost point (ice
+// settles there first); same as condensationMargin() in allsky-common.js
+function condensationMargin(t, td) {
+    if (td >= 0) return { margin: t - td, ice: false };
+    const g = 17.62 * td / (243.12 + td);
+    return { margin: t - 272.62 * g / (22.46 - g), ice: true };
+}
+
 const CACHE_MS = 5000;             // pages poll every minute, several tabs share one answer
 
 /** Parse "systemctl show" output of several units (blocks separated by blank lines). */
@@ -306,9 +314,9 @@ function createSystemStatus(opts) {
                 timestamp: sensors.timestamp
             };
             if (cabinet.dew_point !== null) {
-                const margin = cabinet.temperature - cabinet.dew_point;
+                const { margin, ice } = condensationMargin(cabinet.temperature, cabinet.dew_point);
                 add('cabinet', 'Control cabinet', margin < CABINET_DEW_MARGIN_K ? 'warn' : 'ok',
-                    `${margin.toFixed(1)} K above dew point${margin < CABINET_DEW_MARGIN_K ? ' · condensation risk' : ''}`);
+                    `${margin.toFixed(1)} K above ${ice ? 'frost' : 'dew'} point${margin < CABINET_DEW_MARGIN_K ? ' · condensation risk' : ''}`);
             }
         }
 

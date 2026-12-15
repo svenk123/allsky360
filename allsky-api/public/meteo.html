@@ -990,12 +990,16 @@
     }
 
     function renderSensorTiles(r) {
-      const spread = (t, td) => isNum(t) && isNum(td) ? t - td : null;
-      const outSpread = spread(r.temperature, r.dew_point);
-      const cabSpread = spread(r.cabinet_temperature, r.cabinet_dew_point);
-      // Condensation risk when the surface is less than 3 K above the dew point
-      const cabWarn = isNum(cabSpread) && cabSpread < 3;
-      const dewWarn = isNum(outSpread) && outSpread < 2;
+      // Distance to the dew point, below 0 deg C to the frost point
+      const out = condensationMargin(r.temperature, r.dew_point);
+      const cab = condensationMargin(r.cabinet_temperature, r.cabinet_dew_point);
+      // Condensation risk when the surface is less than 3 K above that point
+      const cabWarn = cab !== null && cab.margin < 3;
+      const dewWarn = out !== null && out.margin < 2;
+      const marginText = (m, warn, risk) => m === null ? '' :
+        (m.ice ? `frost point ${m.point.toFixed(1)} °C · ` : '') +
+        `${m.margin.toFixed(1)} K ${m.ice ? 'margin' : 'below air'}` +
+        (warn ? ` · ${m.ice ? 'frost' : risk} likely` : '');
       const kmh = (v) => isNum(v) ? `${(v * MS_TO_KMH).toFixed(1)} km/h` : '';
       const dirSub = (v) => isNum(v) ? cardinal(v) : '';
 
@@ -1004,7 +1008,7 @@
         ['weather', tile('Temperature', fmt(r.temperature, 1), '°C')],
         ['weather', tile('Humidity', fmt(r.humidity, 0), '%')],
         ['weather', tile('Dew point', fmt(r.dew_point, 1), '°C',
-             isNum(outSpread) ? `${outSpread.toFixed(1)} K below air${dewWarn ? ' · dew likely' : ''}` : '', dewWarn)],
+             marginText(out, dewWarn, 'dew'), dewWarn)],
         ['weather', tile('Pressure', fmt(r.pressure, 0), 'hPa')],
         // Anemometer and vane: 10-minute means (allsky360-sensors)
         ['anemometer', tile('Wind (anemometer)', fmt(r.wind_speed, 1), 'm/s',
@@ -1024,7 +1028,9 @@
         ['cabinet', tile('Cabinet temp', fmt(r.cabinet_temperature, 1), '°C')],
         ['cabinet', tile('Cabinet humidity', fmt(r.cabinet_humidity, 0), '%')],
         ['cabinet', tile('Cabinet dew point', fmt(r.cabinet_dew_point, 1), '°C',
-             isNum(cabSpread) ? `${cabSpread.toFixed(1)} K margin${cabWarn ? ' · condensation risk' : ''}` : '', cabWarn)]
+             cab === null ? '' :
+               (cab.ice ? `frost point ${cab.point.toFixed(1)} °C · ` : '') +
+               `${cab.margin.toFixed(1)} K margin${cabWarn ? ' · condensation risk' : ''}`, cabWarn)]
       ].filter(([sensor]) => sensorShown(sensor)).map(([, html]) => html).join('');
     }
 
@@ -1152,12 +1158,15 @@
         }),
         row('Temp °C', h => cell(h, '', fmt(h.temperature, 1))),
         row('Dew spread', h => {
-          if (!isNum(h.temperature) || !isNum(h.dew_point)) return cell(h, 'fc-dim', '–');
-          const d = h.temperature - h.dew_point;
-          const dew = d < DEW_SPREAD_WARN;
-          return cell(h, dew ? 'fc-warn' : '', (dew ? DROP_ICON : '') + d.toFixed(1),
-                      `Dew point ${h.dew_point.toFixed(1)} °C, humidity ${fmt(h.humidity, 0)} %` +
-                      (dew ? ` · dew risk (less than ${DEW_SPREAD_WARN} K)` : ''));
+          // Below 0 deg C the distance to the frost point
+          const m = condensationMargin(h.temperature, h.dew_point);
+          if (m === null) return cell(h, 'fc-dim', '–');
+          const dew = m.margin < DEW_SPREAD_WARN;
+          return cell(h, dew ? 'fc-warn' : '', (dew ? DROP_ICON : '') + m.margin.toFixed(1),
+                      `Dew point ${h.dew_point.toFixed(1)} °C` +
+                      (m.ice ? `, frost point ${m.point.toFixed(1)} °C` : '') +
+                      `, humidity ${fmt(h.humidity, 0)} %` +
+                      (dew ? ` · ${m.ice ? 'frost' : 'dew'} risk (less than ${DEW_SPREAD_WARN} K)` : ''));
         }),
         row('Wind km/h', h => cell(h, '', fmt(h.wind_speed_10m, 0),
                                    isNum(h.wind_dir_10m) ? `${h.wind_dir_10m.toFixed(0)}° ${cardinal(h.wind_dir_10m)}` : '')),

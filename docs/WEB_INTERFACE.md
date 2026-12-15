@@ -108,7 +108,9 @@ Both are created by `endofnight.sh` when the night ends; see
 * **Station sensors** (only with [RS485 sensors](SENSORS.md)): tiles with the
   latest reading, marked *stale* when older than 15 minutes, and a
   condensation warning for the control cabinet. Tiles of sensors that are not
-  configured are hidden.
+  configured are hidden. Dew warnings (tiles, forecast *Dew spread*, dashboard
+  *Dew risk*) use the distance to the dew point, below 0 °C to the frost point:
+  ice settles there first, closer to the air temperature.
 * **Open-Meteo**: temperature, dew point, humidity, pressure, wind, cloud
   cover per layer (low, mid, high), visibility, jet stream and a 24 h
   forecast. Station values are drawn next to the forecast.
@@ -165,7 +167,8 @@ Step by step: [GETTING_STARTED.md](GETTING_STARTED.md#5-calibrate-the-image-geom
   the satellite elements and the station sensors up to date.
 * **Storage**: disk usage and the range of daily databases.
 * **Hardware** and **Control cabinet**: host, uptime, memory and – with the
-  cabinet sensor – temperature, humidity and the distance to the dew point.
+  cabinet sensor – temperature, humidity and the distance to the dew point
+  (below 0 °C to the frost point).
 
 A camera started by hand (`make camera-run`) is shown as *Running outside
 systemd*.

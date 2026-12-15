@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `allsky360-sensors`: BME280 module with RS485 transmitter (temperature,
   humidity, pressure, dew point) as an alternative to the weather sensor,
   stored in its columns; `modbus_bme280_address`.
+- Dew warnings on the web pages use the frost point below 0 °C.
 - Dashboard *Sun & Moon*: moon phase drawn as a lit disc with illumination
   and age, a rising/falling arrow at the moon altitude and a *Moon phases*
   column with weekday and date of the next four principal phases; the

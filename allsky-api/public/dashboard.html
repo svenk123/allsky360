@@ -535,7 +535,7 @@
                         '', 'Jetstream at 9.2 km during the dark hours');
           }
           if (t.dewHours.length)
-            html += row('Dew risk', `${t.dewHours.length} h`, 'warn', `Air less than ${FORECAST_DEW_SPREAD_WARN} K above the dew point`);
+            html += row('Dew risk', `${t.dewHours.length} h`, 'warn', `Air less than ${FORECAST_DEW_SPREAD_WARN} K above the dew point (below 0 °C: frost point)`);
         } else {
           html += row('Dark', 'not within 24 h');
         }

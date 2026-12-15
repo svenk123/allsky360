@@ -414,6 +414,27 @@ const FORECAST_DEW_SPREAD_WARN = 2;
 // Gusts from this speed are highlighted (km/h)
 const FORECAST_GUST_WARN = 40;
 
+// Where moisture settles on a cooling surface, from the dew point td (deg C,
+// over water as from allsky360-sensors and Open-Meteo): at the dew point, or
+// below 0 deg C as frost at the frost point, which lies closer to the air
+// temperature (-10 C / 85 %RH: dew point 2.0 K, frost point 0.7 K below the
+// air). Magnus formula (Sonntag 1990), water a=17.62 b=243.12, ice a=22.46
+// b=272.62, same as dew_point() in tools/sensors. null without a dew point.
+function condensationPoint(td) {
+  if (typeof td !== 'number' || !Number.isFinite(td)) return null;
+  if (td >= 0) return { point: td, ice: false };
+  const g = 17.62 * td / (243.12 + td); // ln(e / 6.112 hPa)
+  return { point: 272.62 * g / (22.46 - g), ice: true };
+}
+
+// Distance of the air temperature t to condensationPoint(td) in K, with the
+// point and the kind: { margin, point, ice }, null if a value is missing
+function condensationMargin(t, td) {
+  const c = condensationPoint(td);
+  if (!c || typeof t !== 'number' || !Number.isFinite(t)) return null;
+  return { margin: t - c.point, point: c.point, ice: c.ice };
+}
+
 // Contiguous runs [first, last] of indices where pred(hours[i]) holds
 function hourRuns(hours, pred) {
   const out = [];
@@ -434,7 +455,7 @@ function hourSpanText(hours, [a, b]) {
 // The coming night of an hourly forecast: night = first run of dark hours
 // (is_day 0) as [first, last] in hours, nightHours = those hours, clear =
 // clear stretches of at least FORECAST_CLEAR_MIN_HOURS within nightHours,
-// dewHours = night hours close to the dew point, rain = first run of likely
+// dewHours = night hours close to the dew (below 0 C frost) point, rain = first run of likely
 // rain in hours, maxGust = highest gust (km/h) of all hours
 function forecastTonight(hours) {
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -442,8 +463,10 @@ function forecastTonight(hours) {
   const nightHours = night ? hours.slice(night[0], night[1] + 1) : [];
   const clear = hourRuns(nightHours, h => num(h.cloud_cover) && h.cloud_cover <= FORECAST_CLEAR_MAX)
     .filter(([a, b]) => b - a + 1 >= FORECAST_CLEAR_MIN_HOURS);
-  const dewHours = nightHours.filter(h => num(h.temperature) && num(h.dew_point) &&
-                                         h.temperature - h.dew_point < FORECAST_DEW_SPREAD_WARN);
+  const dewHours = nightHours.filter(h => {
+    const m = condensationMargin(h.temperature, h.dew_point);
+    return m !== null && m.margin < FORECAST_DEW_SPREAD_WARN;
+  });
   const rain = hourRuns(hours, h => num(h.precipitation_probability) &&
                                     h.precipitation_probability >= FORECAST_RAIN_LIKELY)[0] || null;
   const maxGust = hours.reduce((m, h) => num(h.wind_gusts_10m) && h.wind_gusts_10m > m ? h.wind_gusts_10m : m, 0);

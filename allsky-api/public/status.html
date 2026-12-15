@@ -345,11 +345,13 @@
       if (!s.cabinet) { card.style.display = 'none'; return; }
       card.style.display = '';
       const c = s.cabinet;
-      const margin = c.dew_point != null ? c.temperature - c.dew_point : null;
+      // Below 0 deg C the distance to the frost point (allsky-common.js)
+      const m = condensationMargin(c.temperature, c.dew_point);
+      const margin = m ? m.margin : null;
       document.getElementById('cabinet').innerHTML =
         kv('Temperature', `${c.temperature.toFixed(1)} °C`) +
         (c.humidity != null ? kv('Humidity', `${c.humidity.toFixed(0)} %`) : '') +
-        (margin != null ? kv('Above dew point', `${margin.toFixed(1)} K`, margin < 2 ? 'warn' : '') : '') +
+        (margin != null ? kv(m.ice ? 'Above frost point' : 'Above dew point', `${margin.toFixed(1)} K`, margin < 2 ? 'warn' : '') : '') +
         kv('Reading', when(c.timestamp));
     }
 
