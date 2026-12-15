@@ -13,8 +13,29 @@ The camera is controlled through [INDIGO](https://github.com/indigo-astronomy/in
 so every camera with an INDIGO driver (ZWO, Player One, QHY, Touptek, …) can
 be used.
 
+** Panorama **
+
 ![Allsky360 Panorama](docs/images/panorama1.png)
-<!-- TODO: add a screenshot of dashboard.html and night.html (docs/images/) -->
+
+** Satellite Overlay **
+
+![Allsky360 Satellite overlay](docs/images/satellite-overlay.png)
+
+** Earth Shadow Overlay **
+
+![Allsky360 Earth shadow](docs/images/screenshot_earth-shadow.png)
+
+** Image Archive **
+
+![Allsky360 Archive](docs/images/screenshot_image-browser.png)
+
+** HDR Capture **
+
+![Allsky360 HDR](docs/images/screenshot_hdr.png)
+
+** Weather Data **
+
+![Allsky360 Weather data](docs/images/screenshot_weather.png)
 
 ---
 
