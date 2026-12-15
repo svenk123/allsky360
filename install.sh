@@ -238,7 +238,7 @@ configure() {
 
     echo; echo "  ${C_B}RS485/Modbus sensors${C_0} (slave address, 0 = not connected)"
     local key label
-    for key in weather:"Weather sensor" wind_speed:"Anemometer" wind_direction:"Wind vane" cabinet:"Control cabinet temp/humidity"; do
+    for key in weather:"Weather sensor" wind_speed:"Anemometer" wind_direction:"Wind vane" cabinet:"Control cabinet temp/humidity" bme280:"BME280 temp/humidity/pressure"; do
         label="${key#*:}"; key="modbus_${key%%:*}_address"
         while :; do
             ask v "$label" "$(cfg_get "$key")"; v="${v:-0}"

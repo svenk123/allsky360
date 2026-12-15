@@ -60,6 +60,10 @@ typedef struct {
    * temperature at register + 1) */
   int cabinet_address;
   int cabinet_register;
+
+  /* BME280 module with RS485 transmitter: temperature, humidity, pressure
+   * (fixed registers 0x0000-0x0003, function 0x03) */
+  int bme280_address;
 } sensors_config_t;
 
 void sensors_config_defaults(sensors_config_t *config);

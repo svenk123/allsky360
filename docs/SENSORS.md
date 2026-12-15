@@ -18,7 +18,7 @@ Technical reference (command-line options, database table, wind averaging):
 
 ## 1. Supported sensors
 
-Any combination of these four sensors can be connected; each one is optional.
+Any combination of these five sensors can be connected; each one is optional.
 
 | Sensor | Values | Keys |
 |---|---|---|
@@ -26,11 +26,30 @@ Any combination of these four sensors can be connected; each one is optional.
 | **Anemometer** (Modbus RTU) | wind speed | `modbus_wind_speed_*` |
 | **Wind vane** (Modbus RTU) | wind direction 0 – 359° | `modbus_wind_direction_*` |
 | **Temperature/humidity sensor** in the control cabinet | temperature, humidity, dew point | `modbus_cabinet_*` |
+| **BME280 module** with RS485 transmitter – instead of the weather sensor | temperature, humidity, dew point, pressure | `modbus_bme280_address` |
 
 The anemometer, wind vane and cabinet sensor are simple Modbus sensors that
 deliver one value per register; the register numbers and the scale are set in
 `config.ini`. Sensors with a different data layout need a change in
 `tools/sensors/src/main.c`.
+
+The BME280 module has a fixed register layout (`0x0000` temperature / 100 °C,
+`0x0001` humidity / 10 %RH, `0x0002`–`0x0003` pressure in Pa as 32 bit), so it
+only needs its address. Its values go into the same fields as those of the
+weather sensor (temperature, humidity, dew point, pressure), so the web
+interface shows them in the same tiles and charts. Connect only one of the
+two; with both, the weather sensor wins and the BME280 is read only when the
+weather sensor does not answer. It answers within about 1 ms, much faster than the
+other sensors; the tool therefore switches the transceiver back to receive
+after the calculated send time of the request instead of waiting for the UART
+to drain. Setting its address and baud rate:
+`examples/bme280-sensor/README.md`.
+
+**Hanging module:** the module sometimes loses its sensor chip (seen at about 0 °C and high
+humidity) and then reports fixed values (2.20 °C, 90.5 %RH, 683.08 hPa) until
+it is powered off; neither a Modbus command nor rewriting the address resets
+it. The tool recognises these values, stores nothing for the BME280 and
+logs one warning, and one line when it measures again.
 
 ---
 
@@ -105,7 +124,7 @@ together out of the box:
 3. Note the address, then connect the next sensor.
 
 Example from the reference station: weather sensor `5`, anemometer `11`,
-wind vane `12`, control cabinet `13`, all at 4800 baud.
+wind vane `12`, control cabinet `13`, BME280 `14`, all at 4800 baud.
 
 ---
 
@@ -137,6 +156,8 @@ modbus_wind_direction_offset=0 # mounting correction in degrees
 
 modbus_cabinet_address=13
 modbus_cabinet_register=0      # humidity here, temperature at register + 1
+
+modbus_bme280_address=14
 ```
 
 `0` as address switches a sensor off. All keys:

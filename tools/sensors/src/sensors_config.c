@@ -47,6 +47,7 @@ void sensors_config_defaults(sensors_config_t *c) {
   c->wind_average_minutes = 10; /* WMO mean wind */
   c->cabinet_address = 0;
   c->cabinet_register = 0;
+  c->bme280_address = 0;
 }
 
 /* Integer with range check; accepts decimal and 0x hex */
@@ -175,6 +176,8 @@ int sensors_config_load(const char *filename, sensors_config_t *c) {
       set_int(key, value, 0, 247, &c->cabinet_address);
     else if (strcmp(key, "modbus_cabinet_register") == 0)
       set_int(key, value, 0, 0xFFFE, &c->cabinet_register);
+    else if (strcmp(key, "modbus_bme280_address") == 0)
+      set_int(key, value, 0, 247, &c->bme280_address);
     else
       fprintf(stderr, "WARNING: config.ini: unknown key '%s' (ignored)\n", key);
   }
@@ -198,4 +201,5 @@ void sensors_config_print(const sensors_config_t *c) {
          c->wind_calm_speed);
   printf("cabinet sensor:  address %d, register %d\n", c->cabinet_address,
          c->cabinet_register);
+  printf("BME280 sensor:   address %d\n", c->bme280_address);
 }

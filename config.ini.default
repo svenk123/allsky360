@@ -131,7 +131,8 @@ indigo_capture_timeout=30
 # into allsky-api/public/latest_sensor_data.json.
 # A sensor address of 0 disables that sensor; with all addresses 0 the tool
 # does nothing. Example addresses of the reference station:
-#   weather sensor 5, anemometer 11, wind vane 12, control cabinet 13
+#   weather sensor 5, anemometer 11, wind vane 12, control cabinet 13,
+#   BME280 14
 # The address is set in the sensor (see its manual; many ship with address 1,
 # so give every sensor on the bus its own address first). Check the result
 # with: allsky360-sensors -c config.ini -n -v
@@ -183,6 +184,12 @@ modbus_wind_calm_speed=0.3
 # (humidity at the register, temperature at register + 1)
 modbus_cabinet_address=0
 modbus_cabinet_register=0
+
+# BME280 module with RS485 transmitter: temperature, humidity, pressure
+# (registers 0x0000-0x0003, always read with function 3). Stored in the
+# columns of the weather sensor: connect only one of the two (with both, the
+# BME280 is read only when the weather sensor does not answer)
+modbus_bme280_address=0
 
 # Heater
 ######################

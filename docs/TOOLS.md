@@ -12,7 +12,7 @@ Here's what's in the `tools/` directory:
 * **indigo-cameras** – Lists the INDIGO cameras or reads the sensor data of one camera
 * **allsky360-meteo** – Fetches weather data from Open-Meteo
 * **timelapse-cuda-nv** – Creates timelapse videos from image sequences, with GPU acceleration
-* **allsky360-sensors** – Reads the local RS485/Modbus sensors (weather sensor, anemometer, wind vane, control cabinet) into the daily database
+* **allsky360-sensors** – Reads the local RS485/Modbus sensors (weather sensor, anemometer, wind vane, control cabinet, BME280) into the daily database
 * **allsky360-keogram** – Builds a keogram (the north-south meridian of every image over time) of a night or any time range
 * **allsky360-startrails** – Stacks the night images into star trails (brightest value of every pixel)
 * **allsky360-mount-position** – Reads the position of the telescope mount into `mount.json` (read-only)
@@ -585,7 +585,7 @@ same file as the camera data). The last reading is also written to
 `allsky-api/public/latest_sensor_data.json` (served as `/latest_sensor_data.json`);
 the history of a day comes from `GET /api/sensors?date=YYYY-MM-DD`.
 Besides the values the JSON file holds `configured` (`weather`, `anemometer`,
-`wind_vane`, `cabinet`: `true` if the sensor has an address in `config.ini`);
+`wind_vane`, `cabinet`, `bme280`: `true` if the sensor has an address in `config.ini`);
 `meteo.html` hides the tiles and chart series of the other sensors.
 
 The web page `meteo.html` (Weather) shows the latest reading as tiles (marked
@@ -610,6 +610,7 @@ sqlite3 -readonly -header -column /home/allskyuser/database/database_$(date -u +
 | Anemometer | wind speed (m/s = raw / scale) | `modbus_wind_speed_*` |
 | Wind vane | wind direction (+ mounting offset) | `modbus_wind_direction_*` |
 | Control cabinet sensor | temperature, humidity, dew point | `modbus_cabinet_*` |
+| BME280 module (RS485) | temperature, humidity, dew point, pressure (columns of the weather sensor) | `modbus_bme280_address` |
 
 ### Configuration
 
@@ -619,7 +620,18 @@ RS485 transceiver direction (`modbus_gpio_line=-1` for adapters with automatic
 direction control), timeout, attempts, and per sensor the slave address and
 register. **Address `0` disables a sensor**; with all addresses `0` (the
 default) the tool does nothing. `sudo ./install.sh --configure` asks for the
-four addresses.
+five addresses. The BME280 module has fixed registers and only needs
+`modbus_bme280_address`; it answers within ~1 ms, so its requests release the
+transceiver after the calculated send time instead of after `tcdrain()`. It
+stores into `temperature`, `humidity`, `dew_point` and `pressure`, the columns
+of the weather sensor, and counts as the weather sensor for `configured`
+(`bme280` is set as well). Normally only one of the two is connected; with
+both, the weather sensor wins and the BME280 is read only when the weather
+sensor does not answer (the values are never mixed). A hanging module: the module sometimes loses its sensor chip (seen at about 0 °C and high
+humidity) and then reports fixed values (2.20 °C, 90.5 %RH, 683.08 hPa) until
+it is powered off; neither a Modbus command nor rewriting the address resets
+it. The tool recognises these values, stores nothing for the BME280 and
+logs one warning, and one line when it measures again.
 
 Values outside plausible ranges (e.g. humidity > 100 %, pressure outside
 300-1100 hPa) are stored as `NULL`, as are values of sensors that did not
@@ -645,8 +657,8 @@ minutes of samples, on the next multiple of `modbus_interval`. A wind sample
 is requested only once (no retries, a missed sample costs little); failures
 are counted in the journal line of the next row, a warning follows only when
 a sensor stays silent for 60 s, and then a line when it answers again. The
-weather sensor and the cabinet sensor are read once per row (instantaneous
-values, with `modbus_retries`).
+weather sensor, the cabinet sensor and the BME280 are read once per row
+(instantaneous values, with `modbus_retries`).
 
 Calm: below `modbus_wind_calm_speed` (default `0.3` m/s, Beaufort 0; `0`
 switches it off) the vane turns at random, so such samples do not count for
@@ -711,8 +723,8 @@ configured sensor answered, `1` configuration, bus or database error.
 | Column | Unit | Source |
 |---|---|---|
 | `timestamp` | Unix time (UTC) | |
-| `temperature`, `humidity`, `dew_point` | °C, %RH, °C | weather sensor (dew point calculated) |
-| `pressure` | hPa | weather sensor |
+| `temperature`, `humidity`, `dew_point` | °C, %RH, °C | weather sensor or BME280 (dew point calculated) |
+| `pressure` | hPa | weather sensor or BME280 |
 | `ws_wind_speed`, `ws_wind_direction` | m/s, ° | weather sensor |
 | `noise`, `pm25`, `pm10`, `illuminance`, `rainfall` | dB, µg/m³, µg/m³, lx, mm | weather sensor |
 | `solar_irradiance_raw` | raw | weather sensor, register unverified |

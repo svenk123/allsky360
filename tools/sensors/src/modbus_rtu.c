@@ -36,6 +36,8 @@
 #define RETRY_DELAY_US 200000
 /* How long to wait for another poller to release the bus */
 #define LOCK_WAIT_MS 15000
+/* MODBUS_FAST_TURNAROUND: margin after the calculated send time */
+#define FAST_DE_MARGIN_US 100
 
 uint16_t modbus_crc16(const uint8_t *data, int len) {
   uint16_t crc = 0xFFFF;
@@ -83,6 +85,7 @@ int modbus_open(modbus_bus_t *bus, const char *device, int baudrate,
   bus->fd = -1;
   bus->timeout_ms = timeout_ms > 0 ? timeout_ms : 1200;
   bus->retries = retries > 0 ? retries : 3;
+  bus->baudrate = baudrate;
 
   speed_t speed = baud_constant(baudrate);
   if (!speed) {
@@ -184,6 +187,12 @@ static void set_direction(modbus_bus_t *bus, int transmit) {
 
 int modbus_read_registers(modbus_bus_t *bus, uint8_t address, uint8_t function,
                           uint16_t reg, uint16_t count, uint16_t *values) {
+  return modbus_read_registers_ex(bus, address, function, reg, count, values, 0);
+}
+
+int modbus_read_registers_ex(modbus_bus_t *bus, uint8_t address, uint8_t function,
+                             uint16_t reg, uint16_t count, uint16_t *values,
+                             int flags) {
   if (bus->fd < 0 || address < 1 || address > 247 || count < 1 ||
       count > MODBUS_MAX_REGISTERS || (function != 0x03 && function != 0x04))
     return MODBUS_ERR_ARGS;
@@ -195,6 +204,10 @@ int modbus_read_registers(modbus_bus_t *bus, uint8_t address, uint8_t function,
   req[7] = (uint8_t)(crc >> 8);
 
   const int expected = 3 + count * 2 + 2;
+  /* Send time of the request: 10 bits per byte (start, 8 data, stop) */
+  const useconds_t tx_us =
+      (useconds_t)(sizeof(req) * 10UL * 1000000UL / (unsigned long)bus->baudrate) +
+      FAST_DE_MARGIN_US;
   uint8_t resp[3 + MODBUS_MAX_REGISTERS * 2 + 2];
 
   for (int attempt = 1; attempt <= bus->retries; attempt++) {
@@ -203,7 +216,10 @@ int modbus_read_registers(modbus_bus_t *bus, uint8_t address, uint8_t function,
 
     set_direction(bus, 1);
     ssize_t written = write(bus->fd, req, sizeof(req));
-    tcdrain(bus->fd); /* until the last bit has left the UART */
+    if (flags & MODBUS_FAST_TURNAROUND)
+      usleep(tx_us); /* see MODBUS_FAST_TURNAROUND in modbus_rtu.h */
+    else
+      tcdrain(bus->fd); /* until the last bit has left the UART */
     set_direction(bus, 0);
     if (written != (ssize_t)sizeof(req)) {
       fprintf(stderr, "WARNING: write to the bus failed: %s\n", strerror(errno));

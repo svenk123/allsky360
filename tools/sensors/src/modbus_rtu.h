@@ -37,6 +37,7 @@ typedef struct {
   void *gpio_line; /* struct gpiod_line *, NULL = no direction switching */
   int timeout_ms;  /* wait for an answer (the sensors need up to ~1 s) */
   int retries;     /* attempts per request */
+  int baudrate;    /* for the send time of a frame (MODBUS_FAST_TURNAROUND) */
   int verbose;
 } modbus_bus_t;
 
@@ -66,6 +67,18 @@ void modbus_close(modbus_bus_t *bus);
  */
 int modbus_read_registers(modbus_bus_t *bus, uint8_t address, uint8_t function,
                           uint16_t reg, uint16_t count, uint16_t *values);
+
+/* Flags of modbus_read_registers_ex() */
+/* Release DE after the calculated send time of the request instead of after
+ * tcdrain(). For slaves that answer within ~1 ms (BME280 module): tcdrain()
+ * returns too late on the Tegra UART, DE is still active and the first bytes
+ * of the answer are lost. */
+#define MODBUS_FAST_TURNAROUND 0x01
+
+/* modbus_read_registers() with MODBUS_* flags */
+int modbus_read_registers_ex(modbus_bus_t *bus, uint8_t address, uint8_t function,
+                             uint16_t reg, uint16_t count, uint16_t *values,
+                             int flags);
 
 /* CRC-16/MODBUS, exposed for the unit test */
 uint16_t modbus_crc16(const uint8_t *data, int len);

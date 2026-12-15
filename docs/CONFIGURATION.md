@@ -148,6 +148,7 @@ Details: [SENSORS.md](SENSORS.md). All `modbus_*` keys are read by
 | `modbus_wind_calm_speed` | `0.3` | Below this speed (m/s) samples do not count for the direction; `0` = off |
 | `modbus_cabinet_address` | `0` | Address of the cabinet temperature/humidity sensor; `0` = not connected |
 | `modbus_cabinet_register` | `0` | Register of the humidity (temperature at register + 1) |
+| `modbus_bme280_address` | `0` | Address of the BME280 module (temperature, humidity, pressure; alternative to the weather sensor, same database columns); `0` = not connected |
 
 ## Heater
 

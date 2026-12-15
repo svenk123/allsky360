@@ -24,6 +24,10 @@
  *    wind, noise, PM2.5/PM10, illuminance, rain
  *  - anemometer (wind speed) and wind vane (wind direction)
  *  - temperature/humidity sensor in the control cabinet
+ *  - BME280 module with RS485 transmitter: temperature, humidity, pressure,
+ *    stored in the columns of the weather sensor (only one of the two is
+ *    normally connected; with both, the weather sensor wins and the BME280 is
+ *    read only when the weather sensor does not answer)
  *
  * Daemon mode (--daemon, allsky360-sensors.service): anemometer and vane are
  * sampled every modbus_wind_sample_interval seconds into a ring buffer in RAM (wind_average.c); every
@@ -78,6 +82,20 @@
 #define WS_RAINFALL 13     /* / 10 = mm */
 #define WS_SOLAR 14        /* unverified, raw */
 #define WS_BLOCK_COUNT 15
+
+/* BME280 module with RS485 transmitter (examples/bme280-sensor), holding
+ * registers from 0x0000, function 0x03 only. Register meaning derived from
+ * the values, not from a datasheet. */
+#define BME_REGISTER 0x0000
+#define BME_TEMPERATURE 0 /* signed, / 100 = deg C */
+#define BME_HUMIDITY 1    /* / 10 = %RH */
+#define BME_PRESSURE 2    /* 32 bit Pa, high word first */
+#define BME_BLOCK_COUNT 4
+/* Raw values the module reports when its MCU has lost the BME280 chip (seen
+ * at about 0 deg C and 88 %RH): 2.20 deg C, 90.5 %RH, 683.08 hPa, unchanged
+ * until the module is powered off. Neither FC 0x08 nor rewriting the address
+ * register resets it. */
+static const uint16_t BME_STUCK_RAW[BME_BLOCK_COUNT] = {220, 905, 0x0001, 0x0AD4};
 
 static int verbose = 0;
 
@@ -211,6 +229,57 @@ static int read_cabinet(modbus_bus_t *bus, const sensors_config_t *c,
   return 0;
 }
 
+/* Temperature, humidity and pressure into the columns of the weather sensor.
+ * The module answers ~1 ms after the request: needs MODBUS_FAST_TURNAROUND */
+static int read_bme280(modbus_bus_t *bus, const sensors_config_t *c,
+                       sensors_reading_t *r) {
+  uint16_t v[BME_BLOCK_COUNT];
+  int rc = modbus_read_registers_ex(bus, (uint8_t)c->bme280_address, 0x03, BME_REGISTER,
+                                    BME_BLOCK_COUNT, v, MODBUS_FAST_TURNAROUND);
+  if (rc != MODBUS_OK) {
+    fprintf(stderr, "WARNING: BME280 sensor (address %d): %s\n", c->bme280_address,
+            modbus_error(rc));
+    return -1;
+  }
+  /* Stuck module: no values at all (a row without other sensors is not
+   * stored). Logged once when it starts and once when it measures again. */
+  static int stuck = 0;
+  if (memcmp(v, BME_STUCK_RAW, sizeof(v)) == 0) {
+    if (!stuck)
+      fprintf(stderr, "WARNING: BME280 sensor (address %d) reports its fixed start "
+                      "values (2.20 C, 90.5 %%RH, 683.08 hPa): no measurement, values "
+                      "discarded until it measures again (power-cycle the module)\n",
+              c->bme280_address);
+    stuck = 1;
+    return -1;
+  }
+  if (stuck)
+    printf("BME280 sensor (address %d) measures again\n", c->bme280_address);
+  stuck = 0;
+  /* Limits: measuring range of the BME280 */
+  r->temperature =
+      plausible("BME280 temperature", (int16_t)v[BME_TEMPERATURE] / 100.0, -40, 85);
+  r->humidity = plausible("BME280 humidity", v[BME_HUMIDITY] / 10.0, 0, 100);
+  uint32_t pa = ((uint32_t)v[BME_PRESSURE] << 16) | v[BME_PRESSURE + 1];
+  r->pressure = plausible("BME280 pressure", pa / 100.0, 300, 1100);
+  r->dew_point = dew_point(r->temperature, r->humidity);
+  return 0;
+}
+
+/* Weather sensor and BME280 share temperature/humidity/pressure: counted as
+ * one sensor */
+static int climate_sensors(const sensors_config_t *c) {
+  return c->weather_address > 0 || c->bme280_address > 0;
+}
+
+/* Weather sensor, or the BME280 if there is none or it did not answer (the
+ * values of two sensors are never mixed). @return 1 if one was read */
+static int read_climate(modbus_bus_t *bus, const sensors_config_t *c, sensors_reading_t *r) {
+  if (c->weather_address > 0 && read_weather(bus, c, r) == 0)
+    return 1;
+  return c->bme280_address > 0 && read_bme280(bus, c, r) == 0;
+}
+
 /* Daily database of a UTC day, like the camera daemon */
 static void database_path(char *buf, size_t size, const char *dir, time_t t) {
   struct tm tm_utc;
@@ -276,10 +345,14 @@ static char *reading_to_json(const sensors_config_t *c, const sensors_reading_t 
   /* Sensors with an address in config.ini: the web page hides the others
    * instead of showing their values as missing */
   json_object *cfg = json_object_new_object();
-  json_object_object_add(cfg, "weather", json_object_new_boolean(c->weather_address > 0));
+  /* The BME280 fills temperature, humidity and pressure of the weather
+   * sensor, so the web page shows those tiles for it too */
+  json_object_object_add(cfg, "weather", json_object_new_boolean(c->weather_address > 0 ||
+                                                                 c->bme280_address > 0));
   json_object_object_add(cfg, "anemometer", json_object_new_boolean(c->wind_speed_address > 0));
   json_object_object_add(cfg, "wind_vane", json_object_new_boolean(c->wind_direction_address > 0));
   json_object_object_add(cfg, "cabinet", json_object_new_boolean(c->cabinet_address > 0));
+  json_object_object_add(cfg, "bme280", json_object_new_boolean(c->bme280_address > 0));
   json_object_object_add(o, "configured", cfg);
   json_add(o, "temperature", r->temperature);
   json_add(o, "humidity", r->humidity);
@@ -434,7 +507,7 @@ static int run_daemon(modbus_bus_t *bus, const sensors_config_t *c, const char *
         count_sample(&speed_stats, sample_wind_speed(bus, c, &speed), now);
       if (have_direction)
         count_sample(&direction_stats, sample_wind_direction(bus, c, &direction), now);
-      bus->retries = c->retries; /* weather and cabinet sensor: with retries */
+      bus->retries = c->retries; /* the other sensors: with retries */
       wind_buffer_add(wind, now, speed, direction);
       if (verbose > 1)
         printf("sample: %.1f m/s, %.0f deg\n", speed, direction);
@@ -443,9 +516,7 @@ static int run_daemon(modbus_bus_t *bus, const sensors_config_t *c, const char *
     if (now >= next_record) {
       sensors_reading_t r;
       sensors_reading_init(&r, next_record);
-      int ok = 0;
-      if (c->weather_address > 0 && read_weather(bus, c, &r) == 0)
-        ok++;
+      int ok = read_climate(bus, c, &r);
       if (c->cabinet_address > 0 && read_cabinet(bus, c, &r) == 0)
         ok++;
 
@@ -468,7 +539,7 @@ static int run_daemon(modbus_bus_t *bus, const sensors_config_t *c, const char *
         }
       }
 
-      int enabled = (c->weather_address > 0) + (c->cabinet_address > 0) + have_speed +
+      int enabled = climate_sensors(c) + (c->cabinet_address > 0) + have_speed +
                     have_direction;
       format_utc(when, sizeof(when), r.timestamp);
       printf("%s: %d of %d sensors", when, ok, enabled);
@@ -562,8 +633,11 @@ int main(int argc, char *argv[]) {
              database_dir);
   if (verbose)
     sensors_config_print(&config);
+  if (config.weather_address > 0 && config.bme280_address > 0)
+    fprintf(stderr, "WARNING: weather sensor and BME280 both configured: they share the "
+                    "columns, the BME280 is only read when the weather sensor fails\n");
 
-  int enabled = (config.weather_address > 0) + (config.wind_speed_address > 0) +
+  int enabled = climate_sensors(&config) + (config.wind_speed_address > 0) +
                 (config.wind_direction_address > 0) + (config.cabinet_address > 0);
   if (enabled == 0) {
     printf("No Modbus sensor configured (all modbus_*_address are 0), nothing to do.\n");
@@ -584,9 +658,7 @@ int main(int argc, char *argv[]) {
 
   sensors_reading_t r;
   sensors_reading_init(&r, time(NULL));
-  int ok = 0;
-  if (config.weather_address > 0 && read_weather(&bus, &config, &r) == 0)
-    ok++;
+  int ok = read_climate(&bus, &config, &r);
   if (config.wind_speed_address > 0 && read_wind_speed(&bus, &config, &r) == 0)
     ok++;
   if (config.wind_direction_address > 0 && read_wind_direction(&bus, &config, &r) == 0)
