@@ -138,62 +138,31 @@ get_night_images() {
     fi
   fi
   
-  # If no day entry found before the night, take the first night_mode=1 entry as start
-  if [ "$LAST_DAY_BEFORE_NIGHT" = "0" ]; then
-    if [ -f "$DB_TODAY" ]; then
-      LAST_DAY_BEFORE_NIGHT=$(sqlite3 "$DB_TODAY" "SELECT MIN(timestamp) FROM image WHERE night_mode = 1;" 2>/dev/null)
-    fi
-    if [ -z "$LAST_DAY_BEFORE_NIGHT" ] || [ "$LAST_DAY_BEFORE_NIGHT" = "" ]; then
-      if [ -n "$DB_YESTERDAY" ] && [ -f "$DB_YESTERDAY" ]; then
-        LAST_DAY_BEFORE_NIGHT=$(sqlite3 "$DB_YESTERDAY" "SELECT MIN(timestamp) FROM image WHERE night_mode = 1;" 2>/dev/null)
-      fi
-    fi
-    # If still no start found, use 0 to get all night images
-    if [ -z "$LAST_DAY_BEFORE_NIGHT" ] || [ "$LAST_DAY_BEFORE_NIGHT" = "" ]; then
-      LAST_DAY_BEFORE_NIGHT="0"
-    fi
-  fi
-  
-  # Now get all night_mode=1 timestamps between LAST_DAY_BEFORE_NIGHT and LAST_NIGHT_END from both databases
-  if [ -f "$DB_TODAY" ]; then
+  # Without a day entry before the night LAST_DAY_BEFORE_NIGHT stays 0: all
+  # night images of both databases.
+
+  # All night_mode=1 images of the night in chronological order: yesterday's
+  # database (evening until midnight UTC) before today's (midnight to morning)
+  local DB
+  for DB in "$DB_YESTERDAY" "$DB_TODAY"; do
+    [ -n "$DB" ] && [ -f "$DB" ] || continue
     while IFS= read -r timestamp; do
-      if [ -n "$timestamp" ] && [ "$timestamp" -gt "$LAST_DAY_BEFORE_NIGHT" ] && [ "$timestamp" -le "$LAST_NIGHT_END" ]; then
-        # Convert Unix timestamp to YYYYMMDDHHMMSS format
-        local file_date=$(date -u -d "@${timestamp}" +%Y%m%d 2>/dev/null || date -u -r "${timestamp}" +%Y%m%d 2>/dev/null)
-        local file_time=$(date -u -d "@${timestamp}" +%H%M%S 2>/dev/null || date -u -r "${timestamp}" +%H%M%S 2>/dev/null)
-        
-        if [ -n "$file_date" ] && [ -n "$file_time" ]; then
-          local image_file="${IMAGEDIR}/${file_date}/image-${file_date}${file_time}.jpg"
-          
-          # Check if file exists
-          if [ -f "$image_file" ] && [ -z "${SEEN[$image_file]}" ]; then
-            SEEN[$image_file]=1
-            printf '%s\n' "$image_file"
-          fi
+      [ -n "$timestamp" ] || continue
+      # Convert Unix timestamp to YYYYMMDDHHMMSS format
+      local file_date=$(date -u -d "@${timestamp}" +%Y%m%d 2>/dev/null || date -u -r "${timestamp}" +%Y%m%d 2>/dev/null)
+      local file_time=$(date -u -d "@${timestamp}" +%H%M%S 2>/dev/null || date -u -r "${timestamp}" +%H%M%S 2>/dev/null)
+
+      if [ -n "$file_date" ] && [ -n "$file_time" ]; then
+        local image_file="${IMAGEDIR}/${file_date}/image-${file_date}${file_time}.jpg"
+
+        # Check if file exists and not already in list
+        if [ -f "$image_file" ] && [ -z "${SEEN[$image_file]}" ]; then
+          SEEN[$image_file]=1
+          printf '%s\n' "$image_file"
         fi
       fi
-    done < <(sqlite3 "$DB_TODAY" "SELECT timestamp FROM image WHERE night_mode = 1 AND timestamp > ${LAST_DAY_BEFORE_NIGHT} AND timestamp <= ${LAST_NIGHT_END} ORDER BY timestamp ASC;" 2>/dev/null)
-  fi
-  
-  if [ -n "$DB_YESTERDAY" ] && [ -f "$DB_YESTERDAY" ]; then
-    while IFS= read -r timestamp; do
-      if [ -n "$timestamp" ] && [ "$timestamp" -gt "$LAST_DAY_BEFORE_NIGHT" ] && [ "$timestamp" -le "$LAST_NIGHT_END" ]; then
-        # Convert Unix timestamp to YYYYMMDDHHMMSS format
-        local file_date=$(date -u -d "@${timestamp}" +%Y%m%d 2>/dev/null || date -u -r "${timestamp}" +%Y%m%d 2>/dev/null)
-        local file_time=$(date -u -d "@${timestamp}" +%H%M%S 2>/dev/null || date -u -r "${timestamp}" +%H%M%S 2>/dev/null)
-        
-        if [ -n "$file_date" ] && [ -n "$file_time" ]; then
-          local image_file="${IMAGEDIR}/${file_date}/image-${file_date}${file_time}.jpg"
-          
-          # Check if file exists and not already in list
-          if [ -f "$image_file" ] && [ -z "${SEEN[$image_file]}" ]; then
-            SEEN[$image_file]=1
-            printf '%s\n' "$image_file"
-          fi
-        fi
-      fi
-    done < <(sqlite3 "$DB_YESTERDAY" "SELECT timestamp FROM image WHERE night_mode = 1 AND timestamp > ${LAST_DAY_BEFORE_NIGHT} AND timestamp <= ${LAST_NIGHT_END} ORDER BY timestamp ASC;" 2>/dev/null)
-  fi
+    done < <(sqlite3 "$DB" "SELECT timestamp FROM image WHERE night_mode = 1 AND timestamp > ${LAST_DAY_BEFORE_NIGHT} AND timestamp <= ${LAST_NIGHT_END} ORDER BY timestamp ASC;" 2>/dev/null)
+  done
 }
 
 generate_timelapse() {

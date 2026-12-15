@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Removed the never implemented local histogram normalization from the config.
 
 ### Fixed
+- Timelapse videos start with the evening; the images after midnight came first.
 - Config parsing: hemisphere suffixes (N/S/E/W), truncated values.
 - Aurora tool crash; missing space-weather values are stored as `null`.
 - Raw frame size check, double free with 8-bit Bayer frames, CUDA libjpeg build.
