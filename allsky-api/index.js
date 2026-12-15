@@ -584,13 +584,13 @@ const server = http.createServer((req, res) => {
                 return nights.get(d);
             };
             for (const name of files) {
-                const m = /^(keogram|startrails|normal|max|motion)_(\d{8})\.(jpg|mp4)$/.exec(name);
+                const m = /^(keogram|startrails|normal|max|motion|polar)_(\d{8})\.(jpg|mp4)$/.exec(name);
                 if (!m) continue;
                 const [, kind, d, ext] = m;
                 if (ext === 'jpg' && (kind === 'keogram' || kind === 'startrails')) night(d)[kind] = true;
                 else if (ext === 'mp4' && kind !== 'keogram' && kind !== 'startrails') night(d).videos.push(kind);
             }
-            const order = ['normal', 'max', 'motion'];
+            const order = ['normal', 'max', 'motion', 'polar'];
             const result = [...nights.values()]
                 .map(n => ({ ...n, videos: n.videos.sort((a, b) => order.indexOf(a) - order.indexOf(b)) }))
                 .sort((a, b) => b.date.localeCompare(a.date));

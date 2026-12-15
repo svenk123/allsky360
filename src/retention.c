@@ -40,6 +40,7 @@ static const struct {
 } night_products[] = {
     {"normal", "mp4"},   {"normal", "png"},     {"max", "mp4"},
     {"max", "png"},      {"motion", "mp4"},     {"motion", "png"},
+    {"polar", "mp4"},    {"polar", "png"},
     {"keogram", "jpg"},  {"keogram", "json"},   {"startrails", "jpg"},
     {"startrails", "json"},
 };

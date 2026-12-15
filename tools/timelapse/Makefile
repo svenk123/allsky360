@@ -26,7 +26,7 @@ JPEG_LIB_PATH = $(shell find /usr/lib* -name "libjpeg.so.9" 2>/dev/null | head -
 JPEG_LIB_DIR = $(if $(JPEG_LIB_PATH),$(dir $(JPEG_LIB_PATH)),)
 # Link libjpeg first, before other libraries that might pull in libjpeg.so.8
 JPEG_LIBS = $(if $(JPEG_LIB_DIR),-L$(JPEG_LIB_DIR),) -ljpeg
-LDFLAGS = $(JPEG_LIBS) -lavformat -lavcodec -lavutil -lswscale -lpng -lm -fopenmp
+LDFLAGS = $(JPEG_LIBS) -lavformat -lavcodec -lavutil -lswscale -lpng -ljson-c -lm -fopenmp
 
 # Include path for allsky360 headers
 CFLAGS += -I../../include
@@ -38,8 +38,8 @@ OBJ_DIR = obj
 BIN_DIR = bin
 TARGET = $(BIN_DIR)/allsky360-timelapse
 
-C_SRC = $(SRC_DIR)/main.c $(SRC_DIR)/video_encoder.c $(SRC_DIR)/image_check.c $(SRC_DIR)/stacker.c $(SRC_DIR)/png_to_rgb8.c
-C_OBJS = $(C_SRC:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
+C_SRC = $(SRC_DIR)/main.c $(SRC_DIR)/video_encoder.c $(SRC_DIR)/image_check.c $(SRC_DIR)/stacker.c $(SRC_DIR)/png_to_rgb8.c $(SRC_DIR)/polar_view.c
+C_OBJS = $(C_SRC:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o) $(OBJ_DIR)/common_image_set.o
 
 ifeq ($(USE_CUDA),1)
 
@@ -116,6 +116,13 @@ $(TARGET): $(C_OBJS) $(CU_OBJS)
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
 	@mkdir -p $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+# config.ini reader shared with keogram and startrails
+$(OBJ_DIR)/common_image_set.o: ../common/image_set.c ../common/image_set.h
+	@mkdir -p $(OBJ_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/polar_view.o $(OBJ_DIR)/main.o: $(SRC_DIR)/polar_view.h ../common/image_set.h
 
 # Compile CUDA sources
 ifeq ($(USE_CUDA),1)

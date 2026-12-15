@@ -103,7 +103,8 @@ environment values; a click opens the full image.
 
 ### Videos
 
-The timelapse videos of a day, created by `endofnight.sh` after every night.
+The timelapse videos of a day, created by `endofnight.sh` after every night;
+`polar` shows the sky turning around the celestial pole, with the stars fixed.
 Click a thumbnail to play the video and see its data.
 
 ### Night

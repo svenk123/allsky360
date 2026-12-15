@@ -19,6 +19,7 @@
 #include "image_check.h"
 #include "image_loader.h"
 #include "png_to_rgb8.h"
+#include "polar_view.h"
 #include "stacker.h"
 #include "video_encoder.h"
 #ifdef USE_CUDA
@@ -102,7 +103,7 @@ static int select_images(char **inputs, int n_inputs, int stacking,
     fprintf(stderr, "\n");
     if (stacking)
       fprintf(stderr,
-              "[WARN] Stacking needs one size: using %dx%d, skipping %d "
+              "[WARN] Stacking and the polar view need one size: using %dx%d, skipping %d "
               "image(s) of other sizes.\n",
               groups[best].width, groups[best].height,
               n_inputs - unreadable - groups[best].count);
@@ -130,6 +131,15 @@ static int select_images(char **inputs, int n_inputs, int stacking,
   return n;
 }
 
+/* The frame of one image: polar view or letterboxed */
+static uint8_t *load_frame(const polar_view_t *polar, const char *file,
+                           int width, int height, int ref_width,
+                           int ref_height) {
+  if (polar)
+    return polar_view_load(polar, file, width, height, ref_width, ref_height);
+  return load_and_resize_jpeg(file, width, height, ref_width, ref_height);
+}
+
 void print_usage(const char *progname) {
   fprintf(
       stderr,
@@ -140,6 +150,8 @@ void print_usage(const char *progname) {
                   "     (difference to the median background, default: %.1f)\n",
           DEFAULT_SIGMA_THRESHOLD, DEFAULT_MOTION_THRESHOLD);
   fprintf(stderr, "  -s <filename> to save final stacked result as PNG\n");
+  fprintf(stderr, "  -P <config.ini> polar view: celestial pole in the centre, the stars stay in\n"
+                  "     place and the horizon turns with the Earth's rotation\n");
 }
 
 void print_progress_bar(int current, int total) {
@@ -161,9 +173,10 @@ int main(int argc, char *argv[]) {
   int width = 0, height = 0, fps = 0, verbose = 0;
   stacking_mode_t mode = STACK_NONE;
   float sigma_clip_threshold = -1.0f; /* < 0: mode-dependent default */
+  const char *polar_config = NULL;
   int opt;
 
-  while ((opt = getopt(argc, argv, "o:w:h:p:vs:m:t:")) != -1) {
+  while ((opt = getopt(argc, argv, "o:w:h:p:vs:m:t:P:")) != -1) {
     switch (opt) {
     case 'o':
       output_filename = optarg;
@@ -201,6 +214,9 @@ int main(int argc, char *argv[]) {
         return 1;
       }
       break;
+    case 'P':
+      polar_config = optarg;
+      break;
     case 't':
       sigma_clip_threshold = atof(optarg);
       break;
@@ -236,11 +252,19 @@ int main(int argc, char *argv[]) {
   int ref_width, ref_height;
   const char **files =
       (const char **)allsky_safe_malloc(sizeof(char *) * image_count);
-  image_count = select_images(&argv[optind], image_count, mode != STACK_NONE,
-                              files, &ref_width, &ref_height);
+  image_count = select_images(&argv[optind], image_count,
+                              mode != STACK_NONE || polar_config, files, &ref_width, &ref_height);
   if (image_count == 0) {
     fprintf(stderr, "[ERROR] No usable input images.\n");
     return 1;
+  }
+
+  polar_view_t polar_view;
+  const polar_view_t *polar = NULL;
+  if (polar_config) {
+    if (polar_view_init(&polar_view, polar_config, files[0]) != 0)
+      return 1;
+    polar = &polar_view;
   }
 
   if (init_encoder(output_filename, width, height, fps) < 0) {
@@ -265,7 +289,7 @@ int main(int argc, char *argv[]) {
 
     printf("Pass 1 (GPU): Building median histogram...\n");
     for (int i = 0; i < image_count; ++i) {
-      uint8_t *rgb = load_and_resize_jpeg(files[i], width, height, ref_width, ref_height);
+      uint8_t *rgb = load_frame(polar, files[i], width, height, ref_width, ref_height);
       if (!rgb) { fprintf(stderr, "[WARN] Skipping %s\n", files[i]); continue; }
       cuda_update_pixel_histogram(rgb, n_pixels);
       allsky_safe_free(rgb);
@@ -279,7 +303,7 @@ int main(int argc, char *argv[]) {
     printf("Pass 2 (GPU): Encoding motion video...\n");
     int frame_idx = 0;
     for (int i = 0; i < image_count; ++i) {
-      uint8_t *rgb = load_and_resize_jpeg(files[i], width, height, ref_width, ref_height);
+      uint8_t *rgb = load_frame(polar, files[i], width, height, ref_width, ref_height);
       if (!rgb) { fprintf(stderr, "[WARN] Skipping %s\n", files[i]); continue; }
       cuda_update_motion(rgb, median_bg, sigma_clip_threshold, n_pixels);
       cuda_export_motion(n_pixels, out_frame);
@@ -314,7 +338,7 @@ int main(int argc, char *argv[]) {
     }
 
     for (int i = 0; i < image_count; ++i) {
-      uint8_t *rgb = load_and_resize_jpeg(files[i], width, height, ref_width, ref_height);
+      uint8_t *rgb = load_frame(polar, files[i], width, height, ref_width, ref_height);
       if (!rgb) { fprintf(stderr, "[WARN] Skipping %s\n", files[i]); continue; }
       update_pixel_histogram(hist, rgb, n_pixels);
       allsky_safe_free(rgb);
@@ -336,7 +360,7 @@ int main(int argc, char *argv[]) {
 
     int frame_idx = 0;
     for (int i = 0; i < image_count; ++i) {
-      uint8_t *rgb = load_and_resize_jpeg(files[i], width, height, ref_width, ref_height);
+      uint8_t *rgb = load_frame(polar, files[i], width, height, ref_width, ref_height);
       if (!rgb) { fprintf(stderr, "[WARN] Skipping %s\n", files[i]); continue; }
       update_stack(&stack, rgb);
       export_stacked_rgb(&stack, out_frame);
@@ -375,7 +399,7 @@ int main(int argc, char *argv[]) {
     int frame_idx = 0;
     for (int i = 0; i < image_count; ++i) {
       uint8_t *rgb_data =
-          load_and_resize_jpeg(files[i], width, height, ref_width, ref_height);
+          load_frame(polar, files[i], width, height, ref_width, ref_height);
       if (!rgb_data) {
         fprintf(stderr, "\n[WARN] Skipping image %s\n", files[i]);
         continue;
@@ -411,7 +435,7 @@ int main(int argc, char *argv[]) {
         print_progress_bar(i + 1, image_count);
 
       uint8_t *rgb_data =
-          load_and_resize_jpeg(files[i], width, height, ref_width, ref_height);
+          load_frame(polar, files[i], width, height, ref_width, ref_height);
       if (!rgb_data) {
         fprintf(stderr, "\nError loading image %s\n", files[i]);
         continue;

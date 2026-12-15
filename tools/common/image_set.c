@@ -73,6 +73,10 @@ int tools_config_load(const char *path, tools_config_t *cfg)
         else if (!strcmp(key, "location_longitude")) {
             cfg->longitude = atof(val);
             cfg->have_longitude = 1;
+        } else if (!strcmp(key, "location_latitude")) {
+            /* also with a hemisphere suffix: 33.9S */
+            cfg->latitude = strpbrk(val, "Ss") ? -fabs(atof(val)) : atof(val);
+            cfg->have_latitude = 1;
         }
     }
     fclose(fp);

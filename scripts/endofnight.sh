@@ -28,6 +28,8 @@ CONFIG_FILE="${ALLSKY360_CONFIG:-/home/allskyuser/config.ini}"
 WIDTH=800
 HEIGHT=800
 FPS=5
+# The polar video holds the whole sky around the celestial pole: larger frame
+POLAR_SIZE=1200
 
 # The daemon spawns this hook detached with stdout/stderr on /dev/null, so
 # everything has to be captured here. /var/log/allsky360/ is what logrotate
@@ -192,6 +194,10 @@ generate_timelapse() {
     mkdir -p "$VIDEODIR"
     "$BINDIR/allsky360-timelapse" -o "${VIDEODIR}/${MODE}_${DATESTAMP}.mp4" -w "$WIDTH" -h "$HEIGHT" -p "$FPS" -s "${VIDEODIR}/${MODE}_${DATESTAMP}.png" -m "${MODE}" -v "${FILES[@]}"
   done
+
+  # Sky around the celestial pole: the stars stay in place, the horizon turns
+  echo "Generating polar timelapse for $1"
+  "$BINDIR/allsky360-timelapse" -o "${VIDEODIR}/polar_${DATESTAMP}.mp4" -w "$POLAR_SIZE" -h "$POLAR_SIZE" -p "$FPS" -s "${VIDEODIR}/polar_${DATESTAMP}.png" -P "$CONFIG_FILE" -v "${FILES[@]}"
 }
 
 # Keogram and star trails of the night that just ended, next to the videos

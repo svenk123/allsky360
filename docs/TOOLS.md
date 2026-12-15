@@ -326,6 +326,20 @@ It also supports different stacking modes, which is really useful if you want to
 | `-s` | | Save the final stacked result as a PNG file |
 | `-m` | | Stacking mode: `avg`, `max`, `min`, `sum`, `sigma`, `diff`, or `motion` |
 | `-t` | | Sigma clipping threshold (default: `2.0`, used with `-m sigma`) |
+| `-P` | | Polar view with the geometry from this `config.ini` (see below) |
+
+### Polar view
+
+With `-P /home/allskyuser/config.ini` the celestial pole is the centre of the video. The stars
+stay in place and the horizon turns around them with the Earth's rotation (15° per hour); the
+first image is upright. Every pixel is computed from its position in the sky (not just the image
+rotated, which would only keep the stars near the pole in place). The frame holds the whole sky
+the station sees in a day, so use a square, larger size (`endofnight.sh`: 1200×1200,
+`polar_YYYYMMDD.mp4`).
+
+It needs `location_latitude`, `image_zenith_x/y`, `image_horizon_radius` and `image_north_angle`,
+and file names `image-YYYYMMDDHHMMSS.jpg` (UTC). Stars that wander show an inaccurate calibration.
+Only images of one size are used, as with the stacking modes.
 
 ### Stacking modes
 

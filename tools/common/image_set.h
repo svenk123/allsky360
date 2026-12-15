@@ -27,6 +27,8 @@ typedef struct {
     double north_deg;            /* image_north_angle (degrees clockwise from up) */
     double longitude;            /* location_longitude */
     int have_longitude;
+    double latitude;             /* location_latitude (degrees, north positive) */
+    int have_latitude;
 } tools_config_t;
 
 typedef struct {

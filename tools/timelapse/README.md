@@ -42,6 +42,7 @@ This will create the binary bin/allsky360-timelapse.
 - -h 1080: Target video height
 - -p 25: Frames per second
 - -v: (Optional) Enable progress bar
+- -P config.ini: (Optional) Polar view around the celestial pole
 - img001.jpg ...: List of input images (in desired order)
 
 ## Performance Benefits

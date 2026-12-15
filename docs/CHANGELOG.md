@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   with contour lines; dashed where no satellite of the loaded group (highest
   apogee) can be lit; the shadow height under the mouse pointer.
 - Dashboard overlay *Stars* also shows the outline of the Milky Way.
+- `allsky360-timelapse -P`: polar view, the celestial pole in the centre and the
+  horizon turning around the fixed stars; every night as `polar_YYYYMMDD.mp4`.
 - `allsky360-keogram` and `allsky360-startrails` for every night, created by
   `endofnight.sh` and shown on the new page `night.html` (`/api/nights`).
 - `allsky360-mount-position`: reads the INDIGO mount position (read-only) into
